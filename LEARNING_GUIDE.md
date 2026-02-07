@@ -2094,13 +2094,634 @@ ddev drush ev "print_r(array_keys(\Drupal::service('plugin.manager.block')->getD
 
 ---
 
-## What's Next: Phase 8 — Advanced Topics
+## Phase 8: Advanced Topics
 
-In Phase 8, you'll learn:
-- **Caching strategies** (cache tags, contexts, max-age)
-- **REST API** and decoupled architecture
-- **Automated testing** (PHPUnit, Functional, Kernel tests)
-- **Performance optimization** and best practices
-- **Security** considerations in Drupal development
+The final phase covers production-grade concepts: caching, APIs, testing,
+performance, and security.
 
-**Say "Phase 8" when you're ready!**
+### 8.1 Caching in Drupal
+
+Drupal has one of the most sophisticated caching systems of any CMS. Understanding
+it is **essential** for performance and correctness.
+
+#### The Cache Metadata Triad
+
+Every render array (and every cacheable response) carries three pieces of cache metadata:
+
+| Property | Question It Answers | Example |
+|----------|-------------------|---------|
+| **Cache tags** | *What data does this depend on?* | `node:1`, `user:5`, `config:system.site` |
+| **Cache contexts** | *What does this vary by?* | `user.permissions`, `url.path`, `languages` |
+| **Cache max-age** | *How long is this valid?* | `3600` (1 hour), `0` (never cache), `-1` (forever) |
+
+#### Cache Tags — Invalidation
+
+Cache tags enable **targeted invalidation**. When node #1 is updated, only caches
+tagged with `node:1` are invalidated — not the entire cache.
+
+```php
+// In a render array:
+$build['content'] = [
+  '#markup' => $node->label(),
+  '#cache' => [
+    'tags' => ['node:' . $node->id()],  // Invalidated when this node changes
+  ],
+];
+
+// In a controller:
+return [
+  '#cache' => [
+    'tags' => [
+      'node_list',                       // Invalidated when ANY node changes
+      'event_registration:' . $node->id(), // Our custom tag
+    ],
+  ],
+];
+
+// Programmatic invalidation:
+\Drupal::service('cache_tags.invalidator')->invalidateTags(['node:1']);
+```
+
+**Common cache tags:**
+| Tag | Invalidated When |
+|-----|-----------------|
+| `node:ID` | That specific node changes |
+| `node_list` | Any node is created/updated/deleted |
+| `user:ID` | That user account changes |
+| `config:system.site` | Site settings change |
+| `taxonomy_term:ID` | That term changes |
+| `taxonomy_term_list` | Any term changes |
+| `CUSTOM_TAG` | You call `invalidateTags(['CUSTOM_TAG'])` |
+
+#### Cache Contexts — Variation
+
+Cache contexts make the cache **vary** per condition. The same URL can serve
+different cached content based on context.
+
+```php
+$build['content'] = [
+  '#markup' => $this->t('Hello, @name', ['@name' => $user->getDisplayName()]),
+  '#cache' => [
+    'contexts' => ['user'],  // Different cache per user
+  ],
+];
+```
+
+**Common cache contexts:**
+| Context | Varies By |
+|---------|----------|
+| `user` | Individual user |
+| `user.permissions` | Permission set (groups users with same perms) |
+| `user.roles` | User roles |
+| `url.path` | Current URL path |
+| `url.query_args` | Query string parameters |
+| `session` | Session data |
+| `languages` | Current language |
+| `theme` | Active theme |
+
+**Best practice:** Use `user.permissions` instead of `user` when possible — it
+creates fewer cache variations (users with the same permissions share a cache entry).
+
+#### Cache Max-Age — Expiration
+
+```php
+$build['weather'] = [
+  '#markup' => $weather_data,
+  '#cache' => [
+    'max-age' => 3600,   // Valid for 1 hour
+    // 'max-age' => 0,    // Never cache (use sparingly!)
+    // 'max-age' => -1,   // Cache forever (invalidate via tags)
+  ],
+];
+```
+
+**Rule:** Avoid `max-age: 0`. It disables caching for the entire page. Use cache
+tags for invalidation instead.
+
+#### How We Used Caching
+
+In our `event_registration` module:
+
+```php
+// Controller — cache the registrations table, invalidate per-event:
+'#cache' => ['tags' => ['event_registration:' . $node->id()]]
+
+// Block plugin — cache stats, invalidate on any registration change:
+'#cache' => ['tags' => ['event_registration_list'], 'max-age' => 300]
+
+// Service — invalidate after new registration:
+$this->cacheTagsInvalidator->invalidateTags([
+  'event_registration:' . $event->id(),
+  'event_registration_list',
+]);
+```
+
+#### Drupal's Cache Layers
+
+```
+Request → Dynamic Page Cache → Internal Page Cache → Render Cache → Database
+           (per-session)        (anonymous only)      (per-element)
+```
+
+| Layer | Module | What It Caches |
+|-------|--------|---------------|
+| **Internal Page Cache** | `page_cache` | Full HTML pages for anonymous users |
+| **Dynamic Page Cache** | `dynamic_page_cache` | Page responses per cache contexts |
+| **Render Cache** | Core | Individual render array elements |
+| **Database cache** | Core | Config, discovery, entity data |
+
+### 8.2 REST API & JSON:API
+
+Drupal can serve as a **headless/decoupled backend** — providing content via
+APIs that frontend frameworks (React, Vue, Next.js) consume.
+
+#### JSON:API (Recommended)
+
+JSON:API follows the [jsonapi.org](https://jsonapi.org) spec. It's zero-config —
+once the module is enabled, every entity type gets API endpoints automatically.
+
+**Base URL:** `https://drupal-tutorial.ddev.site/jsonapi`
+
+```bash
+# List all event nodes
+curl https://drupal-tutorial.ddev.site/jsonapi/node/event
+
+# Get a specific event
+curl https://drupal-tutorial.ddev.site/jsonapi/node/event/{uuid}
+
+# Filter by field
+curl "https://drupal-tutorial.ddev.site/jsonapi/node/event?filter[field_featured]=1"
+
+# Sparse fieldsets (only return specific fields)
+curl "https://drupal-tutorial.ddev.site/jsonapi/node/event?fields[node--event]=title,field_event_date"
+
+# Include related entities (event category)
+curl "https://drupal-tutorial.ddev.site/jsonapi/node/event?include=field_event_category"
+
+# Pagination
+curl "https://drupal-tutorial.ddev.site/jsonapi/node/event?page[limit]=5&page[offset]=0"
+
+# Sort
+curl "https://drupal-tutorial.ddev.site/jsonapi/node/event?sort=field_event_date"
+```
+
+#### JSON:API Response Structure
+
+```json
+{
+  "jsonapi": { "version": "1.0", "meta": { "links": { "self": { ... } } } },
+  "data": [
+    {
+      "type": "node--event",
+      "id": "uuid-here",
+      "attributes": {
+        "title": "DrupalCon Barcelona 2026",
+        "field_location": "Barcelona, Spain",
+        "field_featured": true
+      },
+      "relationships": {
+        "field_event_category": {
+          "data": { "type": "taxonomy_term--event_category", "id": "uuid" }
+        }
+      },
+      "links": { "self": { "href": "..." } }
+    }
+  ],
+  "links": {
+    "self": "...",
+    "next": "..."
+  }
+}
+```
+
+#### JSON:API vs REST
+
+| Feature | JSON:API | REST (core) |
+|---------|---------|-------------|
+| Configuration | Zero-config | Requires Views REST export or config |
+| Spec compliance | jsonapi.org standard | Custom |
+| Filtering | Built-in filter syntax | Via Views |
+| Includes | `?include=` for relationships | Manual |
+| Write operations | POST/PATCH/DELETE built-in | Requires REST config |
+| Best for | Decoupled frontends | Custom API endpoints |
+
+#### Decoupled Architecture Patterns
+
+```
+TRADITIONAL (coupled):
+  Browser → Drupal → Twig → HTML → Browser
+
+FULLY DECOUPLED:
+  Browser → React/Next.js → JSON:API → Drupal (content only)
+
+PROGRESSIVELY DECOUPLED:
+  Browser → Drupal → Twig (layout) + React components → JSON:API (dynamic data)
+```
+
+### 8.3 Automated Testing
+
+Drupal uses **PHPUnit** for all testing. There are four test types:
+
+#### Test Types
+
+| Type | Base Class | Boots Drupal? | Has DB? | Has HTTP? | Speed |
+|------|-----------|--------------|---------|-----------|-------|
+| **Unit** | `UnitTestCase` | No | No | No | ⚡ Fast |
+| **Kernel** | `KernelTestBase` | Partial | Yes (SQLite) | No | 🏃 Medium |
+| **Functional** | `BrowserTestBase` | Full | Yes | Yes | 🐢 Slow |
+| **FunctionalJS** | `WebDriverTestBase` | Full | Yes | Yes + JS | 🐌 Slowest |
+
+#### Unit Test Example (RegistrationEventTest)
+
+```php
+namespace Drupal\Tests\event_registration\Unit;
+
+use Drupal\Tests\UnitTestCase;
+
+/**
+ * @group event_registration
+ * @coversDefaultClass \Drupal\event_registration\Event\RegistrationEvent
+ */
+class RegistrationEventTest extends UnitTestCase {
+  public function testGetters(): void {
+    // Mock dependencies — no real Drupal needed
+    $node = $this->createMock(NodeInterface::class);
+    $node->method('label')->willReturn('Test Event');
+
+    $event = new RegistrationEvent($node, 'Alice', 'alice@example.com', 7);
+
+    $this->assertSame('Alice', $event->getRegistrantName());
+    $this->assertSame(7, $event->getRegistrationId());
+  }
+}
+```
+
+#### Kernel Test Example (RegistrationManagerTest)
+
+```php
+namespace Drupal\Tests\event_registration\Kernel;
+
+use Drupal\KernelTests\KernelTestBase;
+
+/**
+ * @group event_registration
+ */
+class RegistrationManagerTest extends KernelTestBase {
+  protected static $modules = ['system', 'user', 'node', 'field', 'text',
+    'filter', 'event_registration'];
+
+  protected function setUp(): void {
+    parent::setUp();
+    $this->installEntitySchema('user');
+    $this->installEntitySchema('node');
+    $this->installSchema('event_registration', ['event_registration']);
+    $this->installConfig(['system', 'filter', 'event_registration']);
+    // Create test data...
+  }
+
+  public function testRegister(): void {
+    $id = $this->registrationManager->register($this->eventNode, 'Alice', 'alice@example.com');
+    $this->assertGreaterThan(0, $id);
+    $this->assertSame(1, $this->registrationManager->getRegistrationCount($this->eventNode));
+  }
+
+  public function testDuplicateDetection(): void {
+    $this->registrationManager->register($this->eventNode, 'Alice', 'alice@example.com');
+    $this->assertTrue($this->registrationManager->isAlreadyRegistered($this->eventNode, 'alice@example.com'));
+    $this->assertFalse($this->registrationManager->isAlreadyRegistered($this->eventNode, 'bob@example.com'));
+  }
+}
+```
+
+#### Running Tests
+
+```bash
+# Run all tests for a module
+ddev exec phpunit -c web/core/phpunit.xml.dist web/modules/custom/event_registration/tests/
+
+# Run only unit tests
+ddev exec phpunit -c web/core/phpunit.xml.dist --testsuite unit web/modules/custom/event_registration/tests/
+
+# Run a specific test class
+ddev exec phpunit -c web/core/phpunit.xml.dist web/modules/custom/event_registration/tests/src/Unit/RegistrationEventTest.php
+
+# Run tests matching a filter
+ddev exec phpunit -c web/core/phpunit.xml.dist --filter testGetters
+
+# Run tests for a group
+ddev exec phpunit -c web/core/phpunit.xml.dist --group event_registration
+```
+
+#### Test File Locations
+
+```
+tests/src/Unit/       → Unit tests (no Drupal bootstrap)
+tests/src/Kernel/     → Kernel tests (partial bootstrap + DB)
+tests/src/Functional/ → Browser tests (full Drupal + HTTP)
+```
+
+#### What to Test
+
+| What | Test Type | Example |
+|------|----------|---------|
+| Event/DTO classes | Unit | RegistrationEvent getters |
+| Service logic | Kernel | RegistrationManager CRUD |
+| Form validation | Kernel | Duplicate email check |
+| Page access | Functional | Anonymous can't access /admin |
+| Full user flow | Functional | Register → see confirmation |
+| JS interactions | FunctionalJS | AJAX form submit |
+
+### 8.4 Performance Optimization
+
+#### Quick Wins
+
+```bash
+# 1. Disable development modules in production
+ddev drush pmu devel field_ui views_ui dblog -y
+
+# 2. Enable production caching
+ddev drush config:set system.performance css.preprocess 1 -y
+ddev drush config:set system.performance js.preprocess 1 -y
+
+# 3. Enable page caching (already enabled by default)
+ddev drush en page_cache dynamic_page_cache -y
+```
+
+#### Performance Checklist
+
+| Area | Dev Setting | Production Setting |
+|------|-----------|-------------------|
+| Twig debug | `debug: true` | `debug: false` |
+| Twig cache | `cache: false` | `cache: true` |
+| CSS aggregation | Off | On |
+| JS aggregation | Off | On |
+| Page cache | May disable | Always on |
+| Error display | Verbose | None |
+| Logging | dblog | syslog (or external) |
+| Cron | Manual | Scheduled (every 3h) |
+
+#### Code-Level Best Practices
+
+```php
+// ❌ BAD: Loading entities inside a loop
+foreach ($nids as $nid) {
+  $node = Node::load($nid);  // N+1 queries!
+}
+
+// ✅ GOOD: Bulk load
+$nodes = Node::loadMultiple($nids);  // Single query
+
+// ❌ BAD: Uncacheable render array
+return ['#markup' => 'The time is ' . date('H:i'), '#cache' => ['max-age' => 0]];
+
+// ✅ GOOD: Use cache max-age
+return ['#markup' => 'Cached content', '#cache' => ['max-age' => 3600, 'tags' => ['my_tag']]];
+
+// ❌ BAD: Static function calls in OOP classes
+$config = \Drupal::config('system.site');
+
+// ✅ GOOD: Dependency injection
+public function __construct(protected readonly ConfigFactoryInterface $configFactory) {}
+$config = $this->configFactory->get('system.site');
+
+// ❌ BAD: No access check on EntityQuery
+$nids = $storage->getQuery()->condition('type', 'event')->execute();
+
+// ✅ GOOD: Explicit access check
+$nids = $storage->getQuery()->accessCheck(TRUE)->condition('type', 'event')->execute();
+```
+
+### 8.5 Security Best Practices
+
+#### The Big Rules
+
+1. **Never trust user input** — always sanitize/validate
+2. **Use Drupal's APIs** — they handle security automatically
+3. **Keep Drupal updated** — security releases are critical
+4. **Use permissions properly** — principle of least privilege
+
+#### XSS Prevention (Cross-Site Scripting)
+
+```php
+// Twig auto-escapes by default — this is SAFE:
+{{ node.label }}              {# HTML entities escaped #}
+{{ content.field_body }}      {# Rendered through field formatter (safe) #}
+
+// To output raw HTML (ONLY for trusted content):
+{{ content|raw }}             {# DANGEROUS — only for admin-controlled content #}
+
+// In PHP, use t() with placeholders:
+$this->t('Hello @name', ['@name' => $user_input]);   // ✅ Escaped
+$this->t('Hello ' . $user_input);                     // ❌ VULNERABLE
+```
+
+**Twig placeholder types:**
+| Placeholder | Behavior | Use For |
+|------------|---------|--------|
+| `@variable` | Escaped (HTML entities) | User-provided text |
+| `%variable` | Escaped + wrapped in `<em>` | Emphasized text |
+| `:variable` | URL-escaped | URLs |
+
+#### SQL Injection Prevention
+
+```php
+// ✅ SAFE: Using Database API with placeholders
+$result = $this->database->select('event_registration', 'er')
+  ->condition('email', $email)     // Parameterized
+  ->execute();
+
+// ✅ SAFE: Using query with placeholders
+$result = $this->database->query(
+  'SELECT * FROM {event_registration} WHERE email = :email',
+  [':email' => $email]
+);
+
+// ❌ VULNERABLE: String concatenation
+$result = $this->database->query(
+  "SELECT * FROM {event_registration} WHERE email = '$email'"
+);
+```
+
+#### CSRF Protection
+
+Drupal's Form API automatically includes CSRF tokens. For links that perform
+actions (delete, toggle), use `\Drupal\Core\Url` with `_csrf_token`:
+
+```yaml
+# In routing.yml — add CSRF requirement for action routes
+my_module.delete:
+  path: '/delete/{id}'
+  requirements:
+    _csrf_token: 'TRUE'
+```
+
+#### Access Control
+
+```php
+// In routing.yml:
+requirements:
+  _permission: 'administer site configuration'  // Single permission
+  _role: 'administrator'                         // By role
+  _access: 'TRUE'                                // Public (use carefully!)
+  _custom_access: '\Drupal\my_module\Access\MyAccessCheck::access'  // Custom logic
+
+// In render arrays:
+$build['admin_link'] = [
+  '#type' => 'link',
+  '#access' => $this->currentUser->hasPermission('administer event registration'),
+  '#cache' => ['contexts' => ['user.permissions']],  // Must vary cache!
+];
+
+// In custom access checkers:
+use Drupal\Core\Access\AccessResult;
+return AccessResult::allowedIfHasPermission($account, 'my permission')
+  ->addCacheContexts(['user.permissions']);
+```
+
+#### File Security
+
+```yaml
+# In .htaccess or nginx config — block PHP execution in files/
+# Drupal does this by default for sites/default/files/
+
+# Never store sensitive config in webroot
+$settings['config_sync_directory'] = '../config/sync';  # ✅ Outside webroot
+```
+
+#### Security Monitoring
+
+```bash
+# Check for known vulnerabilities in dependencies
+ddev composer audit
+
+# Check for Drupal security advisories
+ddev drush pm:security
+
+# Review permissions
+ddev drush role:list
+ddev drush user:list
+
+# Monitor watchdog for suspicious activity
+ddev drush watchdog:show --severity=error
+ddev drush watchdog:show --severity=warning
+```
+
+### 8.6 Deployment Workflow
+
+A professional Drupal deployment follows this pattern:
+
+```
+LOCAL DEV                  STAGING                    PRODUCTION
+─────────                  ───────                    ──────────
+1. Write code              4. git pull                7. git pull
+2. ddev drush cex -y       5. composer install         8. composer install --no-dev
+3. git push                6. drush deploy             9. drush deploy
+                              (updb + cim + cr)           (updb + cim + cr)
+```
+
+**`drush deploy`** is the single command that handles post-deployment:
+1. `updatedb` — Runs pending database updates
+2. `config:import` — Imports staged config
+3. `cache:rebuild` — Clears all caches
+4. `deploy:hook` — Runs deploy hooks
+
+#### Environment-Specific Config
+
+Use `settings.php` to override config per environment:
+
+```php
+// settings.local.php (not committed)
+$config['system.performance']['css']['preprocess'] = FALSE;
+$config['system.performance']['js']['preprocess'] = FALSE;
+$config['system.logging']['error_level'] = 'verbose';
+```
+
+### 8.7 What We Built — Complete Project Summary
+
+```
+drupal-tutorial/
+├── .ddev/                     ← DDEV configuration
+├── config/sync/               ← 260+ exported YAML config files
+├── web/
+│   ├── modules/custom/
+│   │   └── event_registration/     ← Our custom module
+│   │       ├── src/Controller/     ← 1 controller (4 routes)
+│   │       ├── src/Form/           ← 2 forms (Registration + Settings)
+│   │       ├── src/Service/        ← 2 services (Manager + QueryHelper)
+│   │       ├── src/Plugin/Block/   ← 1 block plugin
+│   │       ├── src/Event/          ← 2 event classes
+│   │       ├── src/EventSubscriber/← 1 event subscriber
+│   │       ├── tests/src/Unit/     ← 1 unit test
+│   │       ├── tests/src/Kernel/   ← 1 kernel test
+│   │       └── config/             ← Schema + defaults
+│   └── themes/custom/
+│       └── flavor/                 ← Our custom sub-theme
+│           ├── css/                ← 2 stylesheets
+│           ├── js/                 ← 1 JavaScript file
+│           └── templates/node/     ← 1 Twig template override
+├── composer.json
+├── composer.lock
+├── LEARNING_GUIDE.md          ← This file (~2100 lines of documentation)
+└── .gitignore
+```
+
+### 8.8 Exercises
+
+1. **Test JSON:API**: Open in browser: `https://drupal-tutorial.ddev.site/jsonapi/node/event`
+2. **Filter via API**: Try `https://drupal-tutorial.ddev.site/jsonapi/node/event?filter[field_featured]=1`
+3. **Run unit tests**: `ddev exec phpunit -c web/core/phpunit.xml.dist web/modules/custom/event_registration/tests/src/Unit/`
+4. **Inspect cache headers**: `curl -I https://drupal-tutorial.ddev.site/events` — check `X-Drupal-Cache` header
+5. **Security audit**: Run `ddev composer audit` and `ddev drush pm:security`
+6. **Review permissions**: Go to People → Permissions — audit what each role can do
+7. **Try the deployment command**: `ddev drush deploy`
+
+### 8.9 Continuing Your Learning
+
+#### Recommended Next Steps
+
+1. **Build a real project** — The best way to learn is to build something for yourself
+2. **Read Drupal.org docs** — [drupal.org/docs/developing-with-drupal](https://www.drupal.org/docs/developing-with-drupal)
+3. **Contribute** — Fix a bug in a contrib module to learn from code review
+4. **Study contrib modules** — Read the code of popular modules like Pathauto, Token, Paragraphs
+
+#### Key Resources
+
+| Resource | URL |
+|----------|-----|
+| Drupal API reference | api.drupal.org |
+| Change records | drupal.org/list-changes |
+| Security advisories | drupal.org/security |
+| Drupal Slack | drupal.slack.com |
+| DrupalCon sessions | youtube.com/drupal |
+| Drupal Certification | certification.drupal.org |
+
+#### Topics for Further Study
+
+- **Paragraphs module** — Flexible content composition
+- **Layout Builder** — Visual page building
+- **Migrations** — Importing data from other systems
+- **Multisite** — Running multiple sites from one codebase
+- **Decoupled Drupal** — Next.js + Drupal
+- **Recipes** — Drupal 11's new package system for reusable config
+- **Custom entities** — Full entity types with bundles, fields, access control
+- **Queue API** — Background processing for long-running tasks
+- **Batch API** — Processing large datasets with progress feedback
+
+---
+
+## Congratulations! 🎓
+
+You've completed all 8 phases of the Drupal learning journey:
+
+| Phase | Topic | Key Skills |
+|-------|-------|-----------|
+| 1 | Setup & Orientation | DDEV, Composer, Drush, admin UI |
+| 2 | Content Modeling | Content types, fields, taxonomy, media, entity references |
+| 3 | Site Building | Views, blocks, regions, roles, permissions, config management |
+| 4 | Theming | Sub-themes, Twig, CSS/JS libraries, preprocess functions |
+| 5 | Drush & CLI | All essential Drush commands, Composer workflows |
+| 6 | Module Dev (Basics) | Routes, controllers, forms, hooks, services, config API |
+| 7 | Module Dev (Intermediate) | Plugins, events, subscribers, EntityQuery |
+| 8 | Advanced Topics | Caching, REST/JSON:API, testing, performance, security |
+
+You now have the foundation to build professional Drupal applications. Keep building!

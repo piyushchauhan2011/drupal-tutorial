@@ -24,6 +24,7 @@ module:
   help: 0
   history: 0
   image: 0
+  jsonapi: 0
   link: 0
   media: 0
   media_library: 0
@@ -35,7 +36,9 @@ module:
   page_cache: 0
   path: 0
   path_alias: 0
+  rest: 0
   search: 0
+  serialization: 0
   shortcut: 0
   system: 0
   taxonomy: 0
