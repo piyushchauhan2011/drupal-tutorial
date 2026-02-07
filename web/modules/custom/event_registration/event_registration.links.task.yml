@@ -1,0 +1,11 @@
+event_registration.register:
+  route_name: event_registration.register
+  title: 'Register'
+  base_route: entity.node.canonical
+  weight: 10
+
+event_registration.list:
+  route_name: event_registration.list
+  title: 'Registrations'
+  base_route: entity.node.canonical
+  weight: 11

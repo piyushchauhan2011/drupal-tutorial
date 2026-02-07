@@ -1,0 +1,159 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * @file
+ * Primary module hooks for Event Registration.
+ *
+ * HOOKS:
+ * ──────
+ * Hooks are a naming convention that lets modules react to events in Drupal.
+ *
+ * Naming pattern: MODULE_NAME_hook_name()
+ *
+ * Common hooks:
+ *   hook_form_alter()         → Modify any form
+ *   hook_form_FORM_ID_alter() → Modify a specific form
+ *   hook_node_presave()       → Act before a node is saved
+ *   hook_node_insert()        → Act after a new node is created
+ *   hook_node_update()        → Act after an existing node is updated
+ *   hook_node_delete()        → Act after a node is deleted
+ *   hook_entity_view()        → Modify an entity's render array
+ *   hook_theme()              → Register theme hooks
+ *   hook_cron()               → Run periodic tasks
+ *   hook_help()               → Provide help text
+ *
+ * In Drupal 11, hooks are transitioning to PHP attributes + OOP classes
+ * (Hook classes), but the procedural hook system still works and is
+ * widely used. We show the traditional approach here.
+ */
+
+use Drupal\Core\Form\FormStateInterface;
+use Drupal\Core\Url;
+use Drupal\node\NodeInterface;
+
+/**
+ * Implements hook_form_alter().
+ *
+ * This hook runs for EVERY form on the site. Use the $form_id parameter
+ * to target specific forms. For better performance, prefer
+ * hook_form_FORM_ID_alter() when targeting a single form.
+ */
+function event_registration_form_alter(array &$form, FormStateInterface $form_state, string $form_id): void {
+  // We don't need this for our module, but it's here to show the pattern.
+  // Example: Add a CSS class to all forms.
+  // $form['#attributes']['class'][] = 'custom-form';
+}
+
+/**
+ * Implements hook_form_FORM_ID_alter() for node_event_edit_form.
+ *
+ * This is more efficient than hook_form_alter() because Drupal only
+ * invokes it for the specific form ID. The FORM_ID for node edit forms
+ * follows the pattern: node_BUNDLE_edit_form / node_BUNDLE_form.
+ */
+function event_registration_form_node_event_edit_form_alter(array &$form, FormStateInterface $form_state): void {
+  // Add a note about registrations on the event edit form.
+  $node = $form_state->getFormObject()->getEntity();
+  if ($node->id()) {
+    /** @var \Drupal\event_registration\Service\RegistrationManager $manager */
+    $manager = \Drupal::service('event_registration.manager');
+    $count = $manager->getRegistrationCount($node);
+
+    $form['registration_info'] = [
+      '#type' => 'details',
+      '#title' => t('Registration Info'),
+      '#open' => TRUE,
+      '#weight' => -10,
+    ];
+    $form['registration_info']['count'] = [
+      '#markup' => t('<p><strong>Current registrations:</strong> @count</p>', ['@count' => $count]),
+    ];
+    $form['registration_info']['link'] = [
+      '#type' => 'link',
+      '#title' => t('View registrations'),
+      '#url' => Url::fromRoute('event_registration.list', ['node' => $node->id()]),
+      '#attributes' => ['class' => ['button', 'button--small']],
+    ];
+  }
+}
+
+/**
+ * Implements hook_node_delete().
+ *
+ * Clean up registrations when an event node is deleted.
+ * This is important to avoid orphaned data in our custom table.
+ */
+function event_registration_node_delete(NodeInterface $node): void {
+  if ($node->bundle() === 'event') {
+    \Drupal::database()->delete('event_registration')
+      ->condition('event_id', $node->id())
+      ->execute();
+
+    \Drupal::logger('event_registration')->notice(
+      'Deleted all registrations for event "@title" (node @nid).',
+      ['@title' => $node->label(), '@nid' => $node->id()]
+    );
+  }
+}
+
+/**
+ * Implements hook_entity_extra_field_info().
+ *
+ * Registers a pseudo-field that appears in the "Manage display" UI.
+ * This lets site builders control the placement of the "Register" link
+ * in the node display without touching template code.
+ */
+function event_registration_entity_extra_field_info(): array {
+  $extra = [];
+
+  $extra['node']['event']['display']['registration_link'] = [
+    'label' => t('Registration Link'),
+    'description' => t('Link to the event registration form.'),
+    'weight' => 100,
+    'visible' => TRUE,
+  ];
+
+  return $extra;
+}
+
+/**
+ * Implements hook_ENTITY_TYPE_view() for node entities.
+ *
+ * Adds the registration link to event node displays.
+ * The visibility of this pseudo-field is controlled via
+ * Structure → Content types → Event → Manage display.
+ */
+function event_registration_node_view(array &$build, NodeInterface $node, $display, $view_mode): void {
+  if ($node->bundle() !== 'event') {
+    return;
+  }
+
+  // Only show if the pseudo-field is visible in the current display mode.
+  if ($display->getComponent('registration_link')) {
+    $build['registration_link'] = [
+      '#type' => 'link',
+      '#title' => t('Register for this event'),
+      '#url' => Url::fromRoute('event_registration.register', ['node' => $node->id()]),
+      '#attributes' => [
+        'class' => ['button', 'button--primary'],
+        'style' => 'display:inline-block;margin:1rem 0;padding:0.75rem 1.5rem;background:#2563eb;color:#fff;border-radius:6px;text-decoration:none;font-weight:600;',
+      ],
+      '#access' => \Drupal::currentUser()->hasPermission('register for events'),
+      '#cache' => [
+        'contexts' => ['user.permissions'],
+      ],
+    ];
+  }
+}
+
+/**
+ * Implements hook_menu_local_tasks_alter().
+ *
+ * Adds "Register" and "Registrations" tabs to event node pages.
+ */
+function event_registration_menu_local_tasks_alter(array &$data, string $route_name): void {
+  // Local tasks (tabs) are defined via *.links.task.yml.
+  // This hook can modify them dynamically if needed.
+}

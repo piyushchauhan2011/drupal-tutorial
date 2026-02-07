@@ -1,0 +1,4 @@
+registration_open: true
+notification_email: ''
+confirmation_message: 'Thank you, @name! You have been registered for @event.'
+max_registrations_per_email: 0

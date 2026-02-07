@@ -6,6 +6,7 @@ dependencies:
     - node.type.event
     - taxonomy.vocabulary.event_category
   module:
+    - event_registration
     - node
     - system
     - taxonomy
@@ -25,4 +26,5 @@ permissions:
   - 'delete terms in event_category'
   - 'edit any event content'
   - 'edit terms in event_category'
+  - 'view event registrations'
   - 'view the administration theme'

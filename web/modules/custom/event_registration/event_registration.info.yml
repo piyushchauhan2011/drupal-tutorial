@@ -1,0 +1,10 @@
+name: Event Registration
+type: module
+description: Allows users to register for events. Demonstrates routes, controllers, forms, hooks, services, and configuration.
+package: Custom
+core_version_requirement: ^10.3 || ^11
+dependencies:
+  - drupal:node
+  - drupal:user
+
+configure: event_registration.settings

@@ -1,0 +1,30 @@
+services:
+  # Service definition for the Registration Manager.
+  #
+  # SERVICE REGISTRATION:
+  # ─────────────────────
+  # Format: MODULE_NAME.service_name
+  #
+  # 'class' → The fully qualified class name
+  # 'arguments' → Dependencies injected into __construct()
+  #   - '@service_id' → Inject another service
+  #   - '%parameter%' → Inject a container parameter
+  #
+  # The '@' prefix means "get this service from the container".
+  # Common core services:
+  #   @database          → Database connection
+  #   @entity_type.manager → Entity CRUD operations
+  #   @current_user      → Current logged-in user
+  #   @cache_tags.invalidator → Cache tag invalidation
+  #   @messenger         → Status messages
+  #   @config.factory    → Configuration access
+  #   @logger.factory    → Logging
+  #   @date.formatter    → Date formatting
+
+  event_registration.manager:
+    class: Drupal\event_registration\Service\RegistrationManager
+    arguments:
+      - '@database'
+      - '@entity_type.manager'
+      - '@current_user'
+      - '@cache_tags.invalidator'

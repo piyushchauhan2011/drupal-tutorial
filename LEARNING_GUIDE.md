@@ -1389,13 +1389,397 @@ git add -A && git commit -m "Update Drupal core to X.Y.Z"
 
 ---
 
-## What's Next: Phase 6 — Custom Module Development (Basics)
+## Phase 6: Custom Module Development (Basics)
 
-In Phase 6, you'll learn to:
-- Create a custom module from scratch
-- Define **routes and controllers**
-- Work with the **Forms API**
-- Use **hooks** to alter existing behavior
-- Understand **services and dependency injection**
+This is where you transition from **site builder** to **Drupal developer**. We built
+a fully functional `event_registration` module that adds registration functionality.
 
-**Say "Phase 6" when you're ready!**
+### 6.1 Module Anatomy
+
+```
+web/modules/custom/event_registration/
+├── event_registration.info.yml          ← Module identity card
+├── event_registration.routing.yml       ← URL → Controller/Form mapping
+├── event_registration.permissions.yml   ← Permission definitions
+├── event_registration.services.yml      ← Service (DI) definitions
+├── event_registration.module            ← Hooks (procedural PHP)
+├── event_registration.install           ← Schema + update hooks
+├── event_registration.links.task.yml    ← Local task tabs on node pages
+├── config/
+│   ├── install/
+│   │   └── event_registration.settings.yml  ← Default config values
+│   └── schema/
+│       └── event_registration.schema.yml    ← Config schema definition
+└── src/
+    ├── Controller/
+    │   └── RegistrationController.php   ← Page controllers
+    ├── Form/
+    │   ├── RegistrationForm.php         ← Custom form (FormBase)
+    │   └── SettingsForm.php             ← Config form (ConfigFormBase)
+    └── Service/
+        └── RegistrationManager.php      ← Business logic service
+```
+
+#### The info.yml File
+
+```yaml
+name: Event Registration
+type: module
+description: Allows users to register for events.
+package: Custom
+core_version_requirement: ^10.3 || ^11
+dependencies:
+  - drupal:node
+  - drupal:user
+configure: event_registration.settings    # Links to settings form route
+```
+
+- **`dependencies`** — Module won't install unless these are present
+- **`configure`** — Adds a "Configure" link on the Extend page
+
+### 6.2 Routing
+
+Routes map **URL paths** to **controllers or forms**. Defined in `*.routing.yml`.
+
+```yaml
+event_registration.register:
+  path: '/node/{node}/register'          # URL pattern with parameter
+  defaults:
+    _form: '\Drupal\event_registration\Form\RegistrationForm'  # Form class
+    _title: 'Register for Event'
+  requirements:
+    _permission: 'register for events'   # Access check
+    node: \d+                            # Parameter must be numeric
+  options:
+    parameters:
+      node:
+        type: entity:node                # Auto-load Node entity from ID
+```
+
+**Key concepts:**
+- **`{node}`** — A URL parameter. With `type: entity:node`, Drupal automatically
+  loads the full Node object (called "parameter upcasting")
+- **`_form`** — Points to a Form class (vs `_controller` for a controller)
+- **`_permission`** — Access check: user must have this permission
+- **`_role`** — Alternative: access by role
+- **`_access: 'TRUE'`** — No access restriction (public page)
+
+### 6.3 Controllers
+
+Controllers handle requests and return **render arrays** (not raw HTML).
+
+```php
+class RegistrationController extends ControllerBase {
+  // Dependencies injected via create() + __construct()
+  public function __construct(
+    protected readonly RegistrationManager $registrationManager,
+    protected readonly DateFormatterInterface $dateFormatter,
+  ) {}
+
+  public static function create(ContainerInterface $container): static {
+    return new static(
+      $container->get('event_registration.manager'),
+      $container->get('date.formatter'),
+    );
+  }
+
+  public function listRegistrations(NodeInterface $node): array {
+    // Return a render array — NOT a string
+    return [
+      'table' => [
+        '#type' => 'table',
+        '#header' => ['Name', 'Email', 'Registered'],
+        '#rows' => $rows,
+        '#cache' => ['tags' => ['event_registration:' . $node->id()]],
+      ],
+    ];
+  }
+}
+```
+
+**Why render arrays?** They allow:
+- **Caching** — Drupal caches render arrays with cache tags/contexts
+- **Alter hooks** — Other modules can modify the output
+- **Access control** — Each element can have `#access` restrictions
+- **Lazy rendering** — HTML is generated only when needed
+
+### 6.4 Forms API
+
+Drupal provides two base classes for forms:
+
+| Base Class | Use For |
+|-----------|---------|
+| `FormBase` | General forms (registration, contact, search) |
+| `ConfigFormBase` | Settings forms that save to config |
+
+#### FormBase Pattern (RegistrationForm)
+
+```php
+class RegistrationForm extends FormBase {
+  public function getFormId(): string {
+    return 'event_registration_form';     // Unique form ID
+  }
+
+  public function buildForm(array $form, FormStateInterface $form_state, ?NodeInterface $node = NULL): array {
+    $form['name'] = [
+      '#type' => 'textfield',            // Input type
+      '#title' => $this->t('Name'),      // Label
+      '#required' => TRUE,               // Validation
+      '#maxlength' => 255,               // Constraint
+      '#default_value' => '',            // Pre-fill
+    ];
+    $form['actions']['submit'] = [
+      '#type' => 'submit',
+      '#value' => $this->t('Register'),
+    ];
+    return $form;
+  }
+
+  public function validateForm(array &$form, FormStateInterface $form_state): void {
+    // Custom validation — set errors with setErrorByName()
+    if ($this->manager->isAlreadyRegistered($event, $email)) {
+      $form_state->setErrorByName('email', $this->t('Already registered.'));
+    }
+  }
+
+  public function submitForm(array &$form, FormStateInterface $form_state): void {
+    // Process data + redirect
+    $this->manager->register($event, $form_state->getValue('name'), ...);
+    $this->messenger()->addStatus($this->t('Registered!'));
+    $form_state->setRedirectUrl($event->toUrl());
+  }
+}
+```
+
+#### Common Form Element Types
+
+| #type | Renders As |
+|-------|-----------|
+| `textfield` | Single-line text input |
+| `textarea` | Multi-line text area |
+| `email` | Email input with validation |
+| `tel` | Phone number input |
+| `number` | Numeric input with min/max |
+| `password` | Password field |
+| `select` | Dropdown (`#options` required) |
+| `radios` | Radio button group |
+| `checkboxes` | Checkbox group |
+| `checkbox` | Single checkbox |
+| `date` | Date picker |
+| `file` / `managed_file` | File upload |
+| `hidden` | Hidden field |
+| `details` | Collapsible fieldset |
+| `submit` | Submit button |
+| `link` | A link element |
+
+#### ConfigFormBase Pattern (SettingsForm)
+
+```php
+class SettingsForm extends ConfigFormBase {
+  protected function getEditableConfigNames(): array {
+    return ['event_registration.settings']; // Config objects this form edits
+  }
+
+  public function buildForm(array $form, FormStateInterface $form_state): array {
+    $config = $this->config('event_registration.settings');
+    $form['registration_open'] = [
+      '#type' => 'checkbox',
+      '#title' => $this->t('Registration is open'),
+      '#default_value' => $config->get('registration_open'),
+    ];
+    return parent::buildForm($form, $form_state); // Adds Save button
+  }
+
+  public function submitForm(array &$form, FormStateInterface $form_state): void {
+    $this->config('event_registration.settings')
+      ->set('registration_open', $form_state->getValue('registration_open'))
+      ->save();
+    parent::submitForm($form, $form_state); // Shows "saved" message
+  }
+}
+```
+
+### 6.5 Hooks
+
+Hooks let your module **react to events** in other parts of Drupal.
+
+#### Hooks We Implemented
+
+| Hook | File | Purpose |
+|------|------|---------|
+| `hook_schema()` | `.install` | Define database table |
+| `hook_form_FORM_ID_alter()` | `.module` | Add registration count to event edit form |
+| `hook_node_delete()` | `.module` | Clean up registrations when event is deleted |
+| `hook_entity_extra_field_info()` | `.module` | Register a pseudo-field for display management |
+| `hook_node_view()` | `.module` | Add "Register" button to event display |
+
+#### hook_form_alter Example
+
+```php
+// Runs for EVERY form — use $form_id to target
+function event_registration_form_alter(&$form, $form_state, $form_id) {}
+
+// Runs only for the event edit form — more efficient
+function event_registration_form_node_event_edit_form_alter(&$form, $form_state) {
+  $node = $form_state->getFormObject()->getEntity();
+  $count = \Drupal::service('event_registration.manager')->getRegistrationCount($node);
+  $form['registration_info'] = [
+    '#markup' => t('Current registrations: @count', ['@count' => $count]),
+    '#weight' => -10,
+  ];
+}
+```
+
+#### hook_node_delete Example
+
+```php
+// Clean up when an event is deleted
+function event_registration_node_delete(NodeInterface $node) {
+  if ($node->bundle() === 'event') {
+    \Drupal::database()->delete('event_registration')
+      ->condition('event_id', $node->id())
+      ->execute();
+  }
+}
+```
+
+### 6.6 Services & Dependency Injection
+
+Services are the backbone of Drupal's **OOP architecture**.
+
+#### Defining a Service (`*.services.yml`)
+
+```yaml
+services:
+  event_registration.manager:                          # Service ID
+    class: Drupal\event_registration\Service\RegistrationManager
+    arguments:                                          # Constructor dependencies
+      - '@database'                                     # Database connection
+      - '@entity_type.manager'                          # Entity CRUD
+      - '@current_user'                                 # Current user
+      - '@cache_tags.invalidator'                       # Cache invalidation
+```
+
+#### Using a Service
+
+```php
+// In a controller/form (via dependency injection — preferred)
+public function __construct(
+  protected readonly RegistrationManager $registrationManager,
+) {}
+
+// Anywhere (static call — avoid in OOP classes, OK in hooks)
+$manager = \Drupal::service('event_registration.manager');
+```
+
+#### Common Core Services
+
+| Service ID | What It Provides |
+|-----------|-----------------|
+| `@database` | Database connection (select, insert, etc.) |
+| `@entity_type.manager` | Load/save/query entities |
+| `@current_user` | Current logged-in user |
+| `@config.factory` | Read/write configuration |
+| `@messenger` | Status/error messages |
+| `@logger.factory` | Logging |
+| `@date.formatter` | Format dates |
+| `@cache_tags.invalidator` | Invalidate cache tags |
+| `@module_handler` | Check modules, invoke hooks |
+| `@path.current` | Current request path |
+| `@request_stack` | Symfony request object |
+
+### 6.7 Configuration API
+
+#### Default Config (`config/install/*.yml`)
+
+Files in `config/install/` are imported when the module is installed:
+
+```yaml
+# event_registration.settings.yml
+registration_open: true
+notification_email: ''
+confirmation_message: 'Thank you, @name!'
+max_registrations_per_email: 0
+```
+
+#### Config Schema (`config/schema/*.schema.yml`)
+
+Schema files define the **type and structure** of your config:
+
+```yaml
+event_registration.settings:
+  type: config_object
+  label: 'Event Registration settings'
+  mapping:
+    registration_open:
+      type: boolean
+      label: 'Registration is open'
+    notification_email:
+      type: email
+      label: 'Notification email'
+```
+
+Schema is required for:
+- Config translation
+- Type validation
+- Automated testing
+- Config export/import integrity
+
+### 6.8 Database Schema API
+
+For custom tables, use `hook_schema()` in the `.install` file:
+
+```php
+function event_registration_schema(): array {
+  $schema['event_registration'] = [
+    'fields' => [
+      'id'       => ['type' => 'serial', 'unsigned' => TRUE, 'not null' => TRUE],
+      'event_id' => ['type' => 'int', 'unsigned' => TRUE, 'not null' => TRUE],
+      'email'    => ['type' => 'varchar', 'length' => 255, 'not null' => TRUE],
+      'created'  => ['type' => 'int', 'not null' => TRUE],
+    ],
+    'primary key' => ['id'],
+    'indexes' => ['event_id' => ['event_id'], 'email' => ['email']],
+  ];
+  return $schema;
+}
+```
+
+Tables are created on install, dropped on uninstall. For changes after install,
+use `hook_update_N()` with `$schema = \Drupal::database()->schema()`.
+
+### 6.9 What We Built — Feature Summary
+
+| Feature | URL | What It Does |
+|---------|-----|-------------|
+| Registration form | `/node/{id}/register` | Users register for events |
+| Registrations list | `/node/{id}/registrations` | View registrations per event |
+| Settings form | `/admin/config/event-registration` | Toggle registration, set notification email |
+| Dashboard | `/admin/event-registrations` | Overview of all events with registration stats |
+| Node tabs | (on event pages) | "Register" and "Registrations" tabs |
+| Edit form alter | (event edit form) | Shows registration count on the edit form |
+| Cleanup hook | (on event delete) | Deletes registrations when event is deleted |
+
+### 6.10 Exercises
+
+1. **Register for an event**: Visit https://drupal-tutorial.ddev.site/node/1/register
+2. **View registrations**: Visit https://drupal-tutorial.ddev.site/node/1/registrations
+3. **Configure settings**: Visit https://drupal-tutorial.ddev.site/admin/config/event-registration
+4. **View dashboard**: Visit https://drupal-tutorial.ddev.site/admin/event-registrations
+5. **Edit an event**: Notice the "Registration Info" section at the top of the edit form
+6. **Try duplicate registration**: Register with the same email twice — see validation error
+7. **Study the code**: Read each file in `web/modules/custom/event_registration/`
+8. **Add a field**: Try adding a "dietary preference" select field to the registration form
+
+---
+
+## What's Next: Phase 7 — Custom Module Development (Intermediate)
+
+In Phase 7, you'll learn to:
+- Create **custom Block plugins**
+- Build **Event Subscribers** (Symfony events)
+- Create a **custom content entity** (Registration entity)
+- Use **EntityQuery** for complex data retrieval
+- Understand the **Plugin system** (annotations & attributes)
+
+**Say "Phase 7" when you're ready!**

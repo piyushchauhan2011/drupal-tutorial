@@ -1,0 +1,45 @@
+# Route: Registration form for a specific event
+event_registration.register:
+  path: '/node/{node}/register'
+  defaults:
+    _form: '\Drupal\event_registration\Form\RegistrationForm'
+    _title: 'Register for Event'
+  requirements:
+    _permission: 'register for events'
+    node: \d+
+  options:
+    parameters:
+      node:
+        type: entity:node
+
+# Route: View registrations for a specific event
+event_registration.list:
+  path: '/node/{node}/registrations'
+  defaults:
+    _controller: '\Drupal\event_registration\Controller\RegistrationController::listRegistrations'
+    _title: 'Event Registrations'
+  requirements:
+    _permission: 'view event registrations'
+    node: \d+
+  options:
+    parameters:
+      node:
+        type: entity:node
+
+# Route: Module settings form
+event_registration.settings:
+  path: '/admin/config/event-registration'
+  defaults:
+    _form: '\Drupal\event_registration\Form\SettingsForm'
+    _title: 'Event Registration Settings'
+  requirements:
+    _permission: 'administer event registration'
+
+# Route: Dashboard showing registration stats
+event_registration.dashboard:
+  path: '/admin/event-registrations'
+  defaults:
+    _controller: '\Drupal\event_registration\Controller\RegistrationController::dashboard'
+    _title: 'Registration Dashboard'
+  requirements:
+    _permission: 'view event registrations'

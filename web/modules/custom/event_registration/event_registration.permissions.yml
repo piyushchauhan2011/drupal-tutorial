@@ -1,0 +1,12 @@
+register for events:
+  title: 'Register for events'
+  description: 'Allows users to register for event nodes.'
+
+view event registrations:
+  title: 'View event registrations'
+  description: 'View the list of registrations for events.'
+
+administer event registration:
+  title: 'Administer event registration'
+  description: 'Configure event registration settings.'
+  restrict access: true

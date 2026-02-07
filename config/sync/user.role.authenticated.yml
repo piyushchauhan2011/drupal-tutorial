@@ -6,6 +6,7 @@ dependencies:
     - filter.format.basic_html
   module:
     - comment
+    - event_registration
     - file
     - filter
     - media
@@ -24,6 +25,7 @@ permissions:
   - 'access shortcuts'
   - 'delete own files'
   - 'post comments'
+  - 'register for events'
   - 'search content'
   - 'skip comment approval'
   - 'use text format basic_html'

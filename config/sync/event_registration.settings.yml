@@ -1,0 +1,6 @@
+_core:
+  default_config_hash: oEkwZNwDvHCOAtVGGAyGISLf8kvO-tn8Kz2LEymhw_E
+registration_open: true
+notification_email: ''
+confirmation_message: 'Thank you, @name! You have been registered for @event.'
+max_registrations_per_email: 0

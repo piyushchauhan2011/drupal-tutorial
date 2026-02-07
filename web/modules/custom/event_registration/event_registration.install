@@ -1,0 +1,94 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * @file
+ * Install, update, and uninstall functions for event_registration.
+ *
+ * HOOK_SCHEMA:
+ * ────────────
+ * hook_schema() defines database tables that a module needs.
+ * - Runs when the module is installed.
+ * - Tables are automatically dropped when the module is uninstalled.
+ * - Uses Drupal's Schema API (database-agnostic).
+ *
+ * HOOK_UPDATE_N:
+ * ──────────────
+ * hook_update_N() runs incremental database changes.
+ * - N is a sequential number (e.g., 10001, 10002).
+ * - Runs via `drush updatedb`.
+ * - Used for: adding columns, changing indexes, data migrations.
+ */
+
+/**
+ * Implements hook_schema().
+ */
+function event_registration_schema(): array {
+  $schema['event_registration'] = [
+    'description' => 'Stores event registrations.',
+    'fields' => [
+      'id' => [
+        'type' => 'serial',
+        'unsigned' => TRUE,
+        'not null' => TRUE,
+        'description' => 'Primary key: registration ID.',
+      ],
+      'event_id' => [
+        'type' => 'int',
+        'unsigned' => TRUE,
+        'not null' => TRUE,
+        'default' => 0,
+        'description' => 'The node ID of the event.',
+      ],
+      'uid' => [
+        'type' => 'int',
+        'unsigned' => TRUE,
+        'not null' => TRUE,
+        'default' => 0,
+        'description' => 'The user ID of the registrant (0 for anonymous).',
+      ],
+      'name' => [
+        'type' => 'varchar',
+        'length' => 255,
+        'not null' => TRUE,
+        'default' => '',
+        'description' => 'Registrant name.',
+      ],
+      'email' => [
+        'type' => 'varchar',
+        'length' => 255,
+        'not null' => TRUE,
+        'default' => '',
+        'description' => 'Registrant email.',
+      ],
+      'phone' => [
+        'type' => 'varchar',
+        'length' => 64,
+        'not null' => FALSE,
+        'default' => '',
+        'description' => 'Registrant phone.',
+      ],
+      'notes' => [
+        'type' => 'text',
+        'size' => 'medium',
+        'not null' => FALSE,
+        'description' => 'Additional notes.',
+      ],
+      'created' => [
+        'type' => 'int',
+        'not null' => TRUE,
+        'default' => 0,
+        'description' => 'Unix timestamp when registration was created.',
+      ],
+    ],
+    'primary key' => ['id'],
+    'indexes' => [
+      'event_id' => ['event_id'],
+      'email' => ['email'],
+      'event_email' => ['event_id', 'email'],
+    ],
+  ];
+
+  return $schema;
+}
