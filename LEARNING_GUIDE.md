@@ -128,12 +128,234 @@ The **admin toolbar** at the top has these sections:
 
 ---
 
-## What's Next: Phase 2 — Content Modeling
+---
 
-In Phase 2, you'll learn to:
-- Create custom content types with various field types
-- Build taxonomy vocabularies for classification
-- Configure the Media system for managing images and documents
-- Understand entity references (linking content together)
+## Phase 2: Content Modeling
 
-**When you're ready, just say "Phase 2" and we'll continue!**
+Content modeling is the **most important skill** in Drupal. It's how you define
+what kind of data your site stores and how pieces of content relate to each other.
+
+### 2.1 Content Types & Fields
+
+#### What is a Content Type?
+A content type is a **blueprint** for a piece of content. Drupal ships with "Article" and
+"Basic page". We created a custom **"Event"** content type.
+
+Every content type is made up of **fields** — each field stores a specific piece of data.
+
+#### The Event Content Type We Built
+
+| Field | Machine Name | Type | Required | Purpose |
+|-------|-------------|------|----------|---------|
+| Title | `title` | String (built-in) | Yes | Every node has a title |
+| Description | `body` | Text (formatted, long, summary) | No | Rich text description |
+| Event Date | `field_event_date` | Date range | Yes | Start & end date/time |
+| Location | `field_location` | Text (plain) | No | Where the event is |
+| Event Category | `field_event_category` | Entity reference → Taxonomy | Yes | Links to a taxonomy term |
+| Event Image | `field_event_image` | Entity reference → Media | No | Links to a media entity |
+| Registration Link | `field_registration_link` | Link | No | External URL |
+| Max Attendees | `field_max_attendees` | Integer | No | Number field |
+| Featured Event | `field_featured` | Boolean | No | Checkbox true/false |
+
+#### Key Concepts: Field Storage vs Field Instance
+
+Drupal splits fields into two layers:
+
+1. **Field Storage** (`field.storage.node.field_event_date.yml`) — Defines the field at
+   the database level: column type, cardinality (how many values), which entity type it
+   belongs to. A field storage can be **shared** across multiple content types.
+
+2. **Field Instance** (`field.field.node.event.field_event_date.yml`) — Attaches the
+   storage to a specific bundle (content type). Sets the label, required flag, default
+   value, and validation settings for that particular usage.
+
+This is why you see two YAML files per field in the config export.
+
+#### Field Types Cheat Sheet
+
+| Type | Use For | Example |
+|------|---------|---------|
+| `string` | Short plain text (≤255 chars) | Location, subtitle |
+| `string_long` | Long plain text | Code snippets, notes |
+| `text` / `text_long` | Formatted text (with HTML) | Body, description |
+| `integer` / `float` / `decimal` | Numbers | Price, capacity |
+| `boolean` | True/false | Featured, published |
+| `datetime` / `daterange` | Dates/times | Event date, deadline |
+| `link` | URLs | Website, registration link |
+| `entity_reference` | Link to another entity | Category (taxonomy), author (user), related content |
+| `image` | Image upload (legacy) | Thumbnail — prefer Media reference instead |
+| `file` | File upload | PDF, document |
+| `list_string` / `list_integer` | Select list with predefined options | Status, priority |
+| `email` | Email address | Contact email |
+| `telephone` | Phone number | Contact phone |
+
+#### Form Display vs View Display
+
+- **Form Display** (`core.entity_form_display.node.event.default.yml`) — Controls how the
+  **edit form** looks. Which widget each field uses (text box, select list, date picker,
+  media library), field order, and visibility.
+
+- **View Display** (`core.entity_view_display.node.event.default.yml`) — Controls how the
+  **rendered output** looks. Which formatter each field uses (plain text, linked label,
+  rendered entity), field order, label visibility (hidden/inline/above).
+
+You can see both at:
+- **Form display:** Structure → Content types → Event → Manage form display
+- **View display:** Structure → Content types → Event → Manage display
+
+### 2.2 Taxonomy
+
+#### What is Taxonomy?
+Taxonomy is Drupal's **classification system**. It uses:
+- **Vocabulary** = A group/category type (e.g., "Event Category", "Tags")
+- **Term** = An individual item in a vocabulary (e.g., "Conference", "Workshop")
+
+We created the **Event Category** vocabulary with these terms:
+- Conference
+- Workshop
+- Meetup
+- Webinar
+- Hackathon
+
+#### How Taxonomy Connects to Content
+The `field_event_category` field is an **entity reference** that points to taxonomy terms.
+This is how content gets categorized. In the form, it renders as a dropdown select.
+
+Drupal already created a "Tags" vocabulary during installation (used by Articles). Tags
+use a different widget — an **autocomplete** that lets editors create new terms on the fly.
+
+#### Taxonomy Hierarchy
+Terms can have **parent terms**, creating a tree structure:
+```
+Event Category
+├── In-Person
+│   ├── Conference
+│   ├── Workshop
+│   └── Meetup
+└── Online
+    ├── Webinar
+    └── Hackathon
+```
+
+You can configure this at: Structure → Taxonomy → Event Category
+
+### 2.3 Media Management
+
+#### Why Media Instead of Image Fields?
+Drupal's **Media** module (core since Drupal 8.5) provides:
+- **Reusable media** — Upload an image once, use it on many pages
+- **Media Library** — A visual browser for selecting existing media
+- **Multiple media types** — Image, Document, Video, Remote video (YouTube/Vimeo)
+
+We enabled `media` and `media_library` modules and configured `field_event_image` to
+reference Media entities of type "Image".
+
+#### Default Media Types (from Standard install)
+| Media Type | Accepts |
+|-----------|---------|
+| Image | jpg, png, gif, webp, svg |
+| Document | pdf, doc, docx, xls, etc. |
+| Remote video | YouTube/Vimeo URLs |
+
+#### Using the Media Library
+When editing an Event, the image field shows a **"Add media"** button that opens the
+Media Library modal — you can upload new images or select existing ones.
+
+### 2.4 Entity References — Connecting Content
+
+The `entity_reference` field type is one of the most powerful concepts in Drupal.
+It creates **relationships** between entities:
+
+```
+Event ──references──→ Taxonomy Term (Event Category)
+Event ──references──→ Media (Event Image)
+Article ──references──→ Taxonomy Term (Tags)
+Article ──references──→ User (Author)
+```
+
+Entity references enable:
+- **Categorization** — Tag content with taxonomy terms
+- **Media reuse** — Multiple nodes can reference the same media entity
+- **Related content** — An "Event" could reference "Speakers" (another content type)
+- **Views relationships** — Pull data from referenced entities into listings
+
+### 2.5 Configuration as YAML
+
+Everything you create in the Drupal UI is stored as **configuration** and can be
+exported to YAML files. Here's what the Event content type looks like:
+
+**`node.type.event.yml`** — The content type definition:
+```yaml
+uuid: dbedd3b1-48fe-4ca0-bcfb-7d3b01859944
+langcode: en
+status: true
+name: Event
+type: event
+description: 'An event with date, location, category, and image.'
+new_revision: true
+display_submitted: true
+```
+
+**`field.storage.node.field_event_date.yml`** — Field storage (database level):
+```yaml
+field_name: field_event_date
+entity_type: node
+type: daterange
+settings:
+  datetime_type: datetime
+cardinality: 1          # 1 = single value, -1 = unlimited
+```
+
+**`field.field.node.event.field_event_date.yml`** — Field instance (bundle level):
+```yaml
+field_name: field_event_date
+entity_type: node
+bundle: event
+label: 'Event Date'
+required: true
+field_type: daterange
+```
+
+This YAML-based config system is key for:
+- **Version control** — Track changes to site structure in Git
+- **Deployment** — Move config from dev → staging → production
+- **Code review** — Review structural changes alongside code changes
+
+### 2.6 Exercises
+
+1. **Go to** https://drupal-tutorial.ddev.site/node/1 — see the Event we created
+2. **Create a new Event** at Content → Add content → Event — fill in all fields, use the Media Library to upload an image
+3. **Add a new taxonomy term** at Structure → Taxonomy → Event Category → Add term
+4. **Explore the "Article" content type** at Structure → Content types → Article → Manage fields — compare its fields with Event
+5. **Try the config export**: Already done! Look at the YAML files in `web/sites/default/files/sync/`
+
+### 2.7 Useful Drush Commands for Content Modeling
+
+```bash
+# List all content types
+ddev drush entity:type-list --filter=node
+
+# List fields on Event content type
+ddev drush field:info node --bundle=event
+
+# Export config to files
+ddev drush config:export -y
+
+# Import config from files
+ddev drush config:import -y
+
+# Clear all caches
+ddev drush cr
+```
+
+---
+
+## What's Next: Phase 3 — Site Building
+
+In Phase 3, you'll learn to:
+- Create **Views** (listing pages and blocks)
+- Configure the **Block Layout** system
+- Set up **User Roles & Permissions**
+- Master **Configuration Management** (export/import/deploy)
+
+**Say "Phase 3" when you're ready!**
