@@ -1030,12 +1030,372 @@ ddev drush config:get system.theme
 
 ---
 
-## What's Next: Phase 5 — Drush & CLI Tools
+## Phase 5: Drush & CLI Tools
 
-In Phase 5, you'll learn to:
-- Master all essential **Drush commands**
-- **Composer workflows** for managing dependencies
-- Database operations and site maintenance
-- Automating tasks with Drush scripts
+Drush (Drupal Shell) is the **command-line interface for Drupal**. Professional
+Drupal developers use Drush and Composer constantly — often more than the admin UI.
 
-**Say "Phase 5" when you're ready!**
+### 5.1 Drush Overview
+
+```
+ddev drush status    ← Run Drush inside the DDEV container
+```
+
+Our environment:
+- **Drush 13.7.1** (installed via Composer)
+- **Drupal 11.3.3** / PHP 8.3 / MariaDB 11.8
+- Config sync: `../config/sync`
+
+#### How DDEV + Drush Work Together
+
+`ddev drush` runs Drush **inside the web container** where PHP and the database
+are available. You can also `ddev ssh` and run `drush` directly.
+
+### 5.2 Essential Drush Commands
+
+#### Cache Operations
+
+```bash
+ddev drush cr                    # Cache rebuild — THE most used command
+                                  # Clears all caches (render, discovery, config, etc.)
+                                  # Run after: module enable/disable, config import,
+                                  # template changes (if Twig debug is off)
+
+ddev drush cc                    # Interactive: choose which cache to clear
+                                  # Options: render, discovery, page, dynamic_page_cache, etc.
+
+ddev drush cache:tags node:1     # Invalidate specific cache tags
+                                  # Drupal uses cache tags for targeted invalidation
+```
+
+#### Configuration Management
+
+```bash
+# Export / Import
+ddev drush cex -y                # Export active config → YAML files (config/sync/)
+ddev drush cim -y                # Import YAML files → active config (database)
+
+# Inspect
+ddev drush config:status         # Show differences between DB and files
+ddev drush config:get system.site            # View a whole config object
+ddev drush config:get system.site name       # View a single value
+
+# Modify
+ddev drush config:set system.site name "My Site" -y   # Change a value
+ddev drush config:delete system.site page.front -y     # Delete a key
+
+# Advanced
+ddev drush config:edit system.site           # Open in $EDITOR for editing
+```
+
+#### Content & Entity Operations
+
+```bash
+# Node operations
+ddev drush entity:create node --bundle=event  # Interactive node creation
+ddev drush entity:delete node --bundle=event  # Delete all events (careful!)
+ddev drush entity:delete node 1,2,3           # Delete specific nodes
+ddev drush entity:save node --bundle=event    # Re-save all events (triggers hooks)
+
+# Entity info
+ddev drush entity:updates                     # Show pending entity schema updates
+```
+
+#### User Management
+
+```bash
+# List users
+ddev drush user:list                          # Show all users with roles
+
+# Create / modify users
+ddev drush user:create bob --password=secret --mail=bob@example.com
+ddev drush user:role:add event_editor bob     # Add role
+ddev drush user:role:remove event_editor bob  # Remove role
+ddev drush user:password bob newpassword      # Change password
+ddev drush user:block bob                     # Block (disable) account
+ddev drush user:unblock bob                   # Unblock account
+ddev drush user:cancel bob                    # Delete account
+
+# Login
+ddev drush uli                                # Generate one-time admin login URL
+ddev drush uli --name=editor                  # Login link for specific user
+ddev drush uli --uid=2                        # Login link by user ID
+```
+
+**`drush uli`** is incredibly useful — generates a one-time login link without
+needing to know the password. Essential for production debugging.
+
+#### Module Management
+
+```bash
+ddev drush pm:list                            # List all modules with status
+ddev drush pm:list --status=enabled           # Only enabled modules
+ddev drush pm:list --type=theme               # Only themes
+
+ddev drush en media_library -y                # Enable a module
+ddev drush pmu media_library -y               # Uninstall a module (removes config!)
+
+ddev drush pm:security                        # Check for security updates
+```
+
+#### Database Operations
+
+```bash
+# Database CLI
+ddev drush sql:cli                            # Open MySQL/MariaDB shell
+ddev drush sql:query "SELECT nid, title FROM node_field_data"  # Run SQL
+
+# Database dump/restore
+ddev drush sql:dump > backup.sql              # Export database to file
+ddev drush sql:cli < backup.sql               # Import database from file
+
+# DDEV-specific (better for snapshots)
+ddev snapshot                                 # Create named DB snapshot
+ddev restore-snapshot <name>                  # Restore a snapshot
+
+# Sanitize (for sharing/staging)
+ddev drush sql:sanitize -y                    # Scramble user emails/passwords
+                                              # Essential before sharing a DB dump!
+```
+
+#### Update & Maintenance
+
+```bash
+ddev drush updatedb                           # Run pending database updates (updb)
+                                              # Run after: Drupal core updates, module updates
+
+ddev drush updatedb:status                    # Check for pending updates without running
+
+ddev drush deploy                             # Run: updatedb + config:import + cache:rebuild
+                                              # The standard post-deployment command
+
+ddev drush cron                               # Run cron manually
+ddev drush core:requirements                  # Check system requirements (status report)
+```
+
+#### Code Generation
+
+Drush includes a **code generator** for scaffolding:
+
+```bash
+ddev drush generate                           # Interactive: list all generators
+ddev drush generate module                    # Generate a new module skeleton
+ddev drush generate controller                # Generate a controller class
+ddev drush generate form                      # Generate a form class
+ddev drush generate plugin:block              # Generate a block plugin
+ddev drush generate theme                     # Generate a theme
+ddev drush generate service                   # Generate a service
+```
+
+This is extremely useful for Phase 6 (custom module development)!
+
+#### Drush Aliases & Shortcuts
+
+| Full Command | Alias | What It Does |
+|-------------|-------|-------------|
+| `cache:rebuild` | `cr` | Clear all caches |
+| `config:export` | `cex` | Export config |
+| `config:import` | `cim` | Import config |
+| `config:get` | `cget` | View config |
+| `config:set` | `cset` | Change config |
+| `config:status` | `cst` | Config diff status |
+| `pm:list` | `pml` | List modules |
+| `pm:install` | `en` | Enable module |
+| `pm:uninstall` | `pmu` | Uninstall module |
+| `user:login` | `uli` | One-time login |
+| `updatedb` | `updb` | Run DB updates |
+| `sql:cli` | `sqlc` | MySQL shell |
+| `core:status` | `st` | Site status |
+
+### 5.3 Composer Workflows
+
+Composer is **PHP's package manager** (like npm for Node.js). In Drupal, it
+manages core, contributed modules, themes, and all PHP dependencies.
+
+#### Key Composer Commands
+
+```bash
+# Adding packages
+ddev composer require drupal/pathauto         # Add a Drupal module
+ddev composer require drupal/admin_toolbar    # Add another module
+ddev composer require --dev drupal/devel      # Add dev-only dependency
+
+# Updating
+ddev composer update drupal/core-* -W         # Update Drupal core
+ddev composer update drupal/pathauto          # Update specific module
+ddev composer update                          # Update everything (careful!)
+
+# Removing
+ddev composer remove drupal/pathauto          # Remove a package
+
+# Info
+ddev composer show                            # List all installed packages
+ddev composer show drupal/core                # Details about a package
+ddev composer outdated                        # Show available updates
+ddev composer audit                           # Security vulnerability check
+
+# Maintenance
+ddev composer install                         # Install from lock file (exact versions)
+ddev composer validate                        # Check composer.json is valid
+```
+
+#### composer.json vs composer.lock
+
+| File | Purpose | Git? |
+|------|---------|------|
+| `composer.json` | Declares dependencies with version constraints (e.g., `^11.3`) | ✅ Yes |
+| `composer.lock` | Records exact installed versions (e.g., `11.3.3`) | ✅ Yes |
+
+**`composer install`** reads the lock file → installs exact versions (reproducible).
+**`composer update`** reads composer.json → resolves latest compatible versions → updates lock.
+
+#### The Drupal Module Workflow
+
+```bash
+# 1. Require the module via Composer (downloads to web/modules/contrib/)
+ddev composer require drupal/pathauto
+
+# 2. Enable the module via Drush (runs install hooks, creates DB tables)
+ddev drush en pathauto -y
+
+# 3. Configure the module in the UI
+# Go to: Configuration → URL aliases → Patterns
+
+# 4. Export config
+ddev drush cex -y
+
+# 5. Commit everything
+git add composer.json composer.lock config/sync/
+git commit -m "Add and configure Pathauto module"
+```
+
+**Important:** Never download modules manually to `web/modules/contrib/`.
+Always use Composer — it handles dependencies and version management.
+
+#### Managing Patches
+
+Sometimes you need to patch a contrib module or core. Use `cweagans/composer-patches`:
+
+```bash
+ddev composer require cweagans/composer-patches
+```
+
+Then in `composer.json`:
+```json
+{
+  "extra": {
+    "patches": {
+      "drupal/some_module": {
+        "Fix for issue #12345": "https://www.drupal.org/files/issues/fix-12345.patch"
+      }
+    }
+  }
+}
+```
+
+### 5.4 DDEV-Specific Commands
+
+```bash
+# Project management
+ddev start                       # Start containers
+ddev stop                        # Stop containers
+ddev restart                     # Restart (applies .ddev/ config changes)
+ddev describe                    # Show URLs, DB credentials, services
+ddev poweroff                    # Stop ALL DDEV projects
+
+# SSH & Shell
+ddev ssh                         # SSH into web container
+ddev ssh -s db                   # SSH into database container
+
+# Database
+ddev mysql                       # Open MySQL CLI directly
+ddev import-db --file=dump.sql   # Import a database dump
+ddev export-db --file=dump.sql   # Export database
+ddev snapshot                    # Create DB snapshot
+ddev restore-snapshot <name>     # Restore snapshot
+ddev snapshot --list             # List snapshots
+
+# Logs
+ddev logs                        # Tail web server logs
+ddev logs -s db                  # Tail database logs
+ddev logs -f                     # Follow logs in real time
+
+# Services
+ddev launch                      # Open site in browser
+ddev launch /admin               # Open specific path
+ddev xdebug on                   # Enable Xdebug for debugging
+ddev xdebug off                  # Disable Xdebug
+
+# Sharing
+ddev share                       # Create public URL (via ngrok)
+```
+
+### 5.5 Common Workflows
+
+#### Daily Development Workflow
+
+```bash
+ddev start                       # Start the project
+ddev drush uli                   # Get login link
+# ... make changes in UI or code ...
+ddev drush cr                    # Clear cache after changes
+ddev drush cex -y                # Export config
+git add -A && git commit -m "description"
+ddev stop                        # End of day
+```
+
+#### After Pulling Code from Git
+
+```bash
+git pull
+ddev start
+ddev composer install            # Install any new dependencies
+ddev drush deploy                # updatedb + config:import + cache:rebuild
+```
+
+#### Debugging a Problem
+
+```bash
+ddev drush core:requirements     # Check status report
+ddev drush watchdog:show         # View recent log entries (dblog)
+ddev drush watchdog:show --severity=error  # Only errors
+ddev drush php:eval "phpinfo();" # Check PHP config
+ddev logs                        # Check web server logs
+ddev drush config:status         # Check for config drift
+```
+
+#### Updating Drupal Core
+
+```bash
+ddev composer update drupal/core-* -W        # Update core packages
+ddev drush updatedb -y                       # Run DB updates
+ddev drush cr                                # Clear cache
+ddev drush cex -y                            # Export any config changes
+# Test the site!
+git add -A && git commit -m "Update Drupal core to X.Y.Z"
+```
+
+### 5.6 Exercises
+
+1. **Generate a login link**: `ddev drush uli` — click the link to log in
+2. **Explore config**: `ddev drush config:get system.site` — see your site config
+3. **Change site name via CLI**: `ddev drush config:set system.site name "My Events Site" -y`
+4. **Check config status**: `ddev drush config:status` — see the change detected
+5. **Export + diff**: `ddev drush cex -y && git diff config/sync/system.site.yml`
+6. **View recent logs**: `ddev drush watchdog:show --count=10`
+7. **Try code generation**: `ddev drush generate module` — follow the prompts (you'll use this in Phase 6!)
+8. **Create a DB snapshot**: `ddev snapshot` — safety net before experiments
+9. **Check for security issues**: `ddev composer audit`
+
+---
+
+## What's Next: Phase 6 — Custom Module Development (Basics)
+
+In Phase 6, you'll learn to:
+- Create a custom module from scratch
+- Define **routes and controllers**
+- Work with the **Forms API**
+- Use **hooks** to alter existing behavior
+- Understand **services and dependency injection**
+
+**Say "Phase 6" when you're ready!**
