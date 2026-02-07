@@ -350,12 +350,335 @@ ddev drush cr
 
 ---
 
-## What's Next: Phase 3 — Site Building
+---
 
-In Phase 3, you'll learn to:
-- Create **Views** (listing pages and blocks)
-- Configure the **Block Layout** system
-- Set up **User Roles & Permissions**
-- Master **Configuration Management** (export/import/deploy)
+## Phase 3: Site Building
 
-**Say "Phase 3" when you're ready!**
+Site building is where you assemble the pieces from content modeling into a
+functional, navigable website — without writing code.
+
+### 3.1 Views
+
+Views is Drupal's **query builder UI**. It creates listings, tables, blocks, feeds —
+any display of content based on criteria. It's arguably the most important module in Drupal.
+
+#### What We Built
+
+**1. "Upcoming Events" Page** (`/events`)
+- A **table view** showing all Event nodes
+- Columns: Title (linked), Date, Location, Category
+- Sorted by event date ascending
+- Added to the main menu as "Events"
+- Accessible at: https://drupal-tutorial.ddev.site/events
+
+**2. "Featured Events" Block**
+- A **block display** showing only events where Featured = true
+- Shows only 3 items (title, date, location)
+- Placed in the sidebar
+
+#### Views Anatomy
+
+Every View has these components:
+
+| Component | Purpose |
+|-----------|---------|
+| **Display** | How the view is output: Page, Block, Feed (RSS), Attachment, REST export |
+| **Format** | Layout style: Table, Unformatted list, Grid, HTML list |
+| **Fields** | Which data columns to show |
+| **Filter criteria** | WHERE clause — which content to include (e.g., type=event, status=published) |
+| **Sort criteria** | ORDER BY — how to order results |
+| **Pager** | LIMIT — how many items per page |
+| **Contextual filters** | Dynamic filters from the URL (e.g., `/events/conference` filters by category) |
+| **Relationships** | JOINs — pull data from related entities |
+| **Exposed filters** | Filters the visitor can control (search box, category dropdown) |
+
+#### How Views Maps to SQL
+
+When you build a View, you're visually constructing a database query:
+
+```sql
+-- The "Upcoming Events" page View generates something like:
+SELECT n.title, d.field_event_date_value, l.field_location_value, c.field_event_category_target_id
+FROM node_field_data n
+JOIN node__field_event_date d ON n.nid = d.entity_id
+JOIN node__field_location l ON n.nid = l.entity_id
+JOIN node__field_event_category c ON n.nid = c.entity_id
+WHERE n.type = 'event' AND n.status = 1
+ORDER BY d.field_event_date_value ASC
+LIMIT 10
+```
+
+#### Editing Views in the UI
+
+Go to: **Structure → Views → Upcoming Events → Edit**
+
+The Views UI is divided into sections:
+- **Left column** — Displays list (Default, Events Page, Featured Events Block)
+- **Center** — Field/filter/sort configuration for the selected display
+- **Live preview** — Shows results at the bottom
+
+**Pro tip:** Click "Show SQL query" in the preview to see the generated SQL.
+
+### 3.2 Block Layout & Navigation
+
+#### The Block System
+
+Drupal's page layout is divided into **regions** defined by the active theme.
+The Olivero theme has these regions:
+
+| Region | Where |
+|--------|-------|
+| `header` | Top bar with site name |
+| `primary_menu` | Main navigation |
+| `secondary_menu` | Secondary navigation |
+| `highlighted` | Banner area below header |
+| `breadcrumb` | Breadcrumb trail |
+| `content` | Main page content |
+| `sidebar_first` | Left/right sidebar |
+| `footer_top` | Footer top row |
+| `footer_bottom` | Footer bottom row |
+
+See the full layout at: **Structure → Block layout**
+
+#### What We Placed
+
+| Block | Region | Visibility |
+|-------|--------|------------|
+| Featured Events (View block) | Sidebar | All pages |
+| Welcome Block (custom) | Highlighted | Front page only |
+
+#### Block Types
+
+| Type | Description |
+|------|-------------|
+| **Content blocks** | Custom HTML blocks you create (like our Welcome block) |
+| **Views blocks** | Block displays from Views |
+| **System blocks** | Provided by core — page title, breadcrumbs, tabs, messages |
+| **Menu blocks** | Renders a navigation menu |
+| **Plugin blocks** | Provided by modules (we'll build one in Phase 6) |
+
+#### Block Visibility
+
+Blocks can be shown/hidden based on:
+- **Pages** — specific paths or patterns (`<front>`, `/events/*`)
+- **Content types** — only on Event pages
+- **Roles** — only for authenticated users
+- **Negate** — show everywhere *except* matching conditions
+
+#### Navigation & Menus
+
+Drupal has built-in menu management. Default menus:
+- **Main navigation** — Primary site menu (we added "Events" here)
+- **Footer** — Footer links
+- **Administration** — Admin toolbar
+- **Tools** — Utility links
+
+Manage at: **Structure → Menus**
+
+### 3.3 User Roles & Permissions
+
+#### The Permission Model
+
+Drupal uses **Role-Based Access Control (RBAC)**:
+- **Users** are assigned one or more **roles**
+- **Roles** are granted **permissions**
+- A user can do something if *any* of their roles has the permission
+
+#### Default Roles
+| Role | Purpose |
+|------|---------|
+| Anonymous | Not logged in — can only view published content |
+| Authenticated | Logged in — base role for all users |
+| Administrator | Full access to everything (user 1 always has this) |
+
+#### Custom Roles We Created
+
+**Event Editor** (login: `editor` / `editor`)
+- Can create, edit own, and delete own Events
+- Has toolbar access to manage content
+- *Cannot* edit other people's events
+
+**Event Manager** (login: `manager` / `manager`)
+- Can create, edit ANY, and delete ANY Events
+- Can manage Event Category taxonomy terms
+- Full control over all event content
+
+#### Permission Granularity
+
+Drupal's permissions are very granular per content type:
+```
+create event content         # Can create new events
+edit own event content       # Can edit events they authored
+edit any event content       # Can edit anyone's events
+delete own event content     # Can delete events they authored
+delete any event content     # Can delete anyone's events
+```
+
+View all permissions at: **People → Permissions**
+
+#### Exercise: Test Roles
+1. Open an **incognito/private window**
+2. Go to https://drupal-tutorial.ddev.site/user/login
+3. Log in as `editor` / `editor`
+4. Try creating an Event — it works!
+5. Try editing the "DrupalCon Barcelona" event (created by admin) — **Access Denied**
+6. Log out, log in as `manager` / `manager`
+7. Try editing "DrupalCon Barcelona" — it works! (edit *any* permission)
+
+### 3.4 Configuration Management
+
+This is a **critical concept** for professional Drupal development.
+
+#### The Problem Config Management Solves
+
+Without config management:
+1. Developer builds features on local (creates content types, views, etc.)
+2. Has to manually recreate everything on staging/production by clicking through the UI
+3. Mistakes, missed steps, no audit trail
+
+With config management:
+1. Developer builds features on local
+2. Exports config to YAML files → commits to Git
+3. On staging/production: `drush config:import` → all changes applied automatically
+
+#### How It Works
+
+```
+┌─────────────┐    drush cex    ┌──────────────┐    git push    ┌──────────┐
+│  Database    │ ──────────────→ │  YAML Files  │ ─────────────→ │   Git    │
+│  (active)    │                 │  config/sync │                │   Repo   │
+└─────────────┘                 └──────────────┘                └──────────┘
+                                                                     │
+       ┌─────────────┐    drush cim    ┌──────────────┐   git pull   │
+       │  Database    │ ←───────────── │  YAML Files  │ ←────────────┘
+       │  (staging)   │                │  config/sync │
+       └─────────────┘                └──────────────┘
+```
+
+- **`drush cex`** (config:export) — Dumps active config from DB → YAML files
+- **`drush cim`** (config:import) — Reads YAML files → applies to DB
+- **Active config** = What's currently in the database (what the site uses)
+- **Staged config** = YAML files on disk (what's in Git)
+
+#### Config Sync Directory
+
+We moved the config directory outside the webroot for security:
+
+```
+drupal-tutorial/
+├── config/
+│   └── sync/          ← 253 YAML config files live here
+├── web/               ← webroot
+└── composer.json
+```
+
+Set in `settings.php`:
+```php
+$settings['config_sync_directory'] = '../config/sync';
+```
+
+#### What's Config vs What's Content?
+
+| Config (exportable YAML) | Content (stays in DB) |
+|--------------------------|----------------------|
+| Content types | Nodes (articles, events) |
+| Field definitions | User accounts |
+| Views | Taxonomy terms |
+| Roles & permissions | Files/media |
+| Block placement | Comments |
+| Menu structure | Form submissions |
+| Module settings | Search index |
+| Theme settings | Cache data |
+
+**Rule of thumb:** Config defines *structure*. Content is *data created by users*.
+
+#### Key Config Files
+
+| File pattern | What it configures |
+|-------------|-------------------|
+| `node.type.*.yml` | Content types |
+| `field.storage.*.yml` | Field storage definitions |
+| `field.field.*.yml` | Field instances on bundles |
+| `views.view.*.yml` | Views |
+| `user.role.*.yml` | Roles and permissions |
+| `block.block.*.yml` | Block placements |
+| `system.site.yml` | Site name, email, front page |
+| `core.entity_form_display.*.yml` | Form widget configuration |
+| `core.entity_view_display.*.yml` | Display formatter configuration |
+| `taxonomy.vocabulary.*.yml` | Taxonomy vocabularies |
+
+#### Config Workflow for Teams
+
+```bash
+# Developer A adds a new content type locally
+ddev drush cex -y              # Export config
+git add config/sync/
+git commit -m "Add Event content type"
+git push
+
+# Developer B pulls and imports
+git pull
+ddev drush cim -y              # Import config
+ddev drush cr                  # Clear cache
+```
+
+#### Detecting Config Changes
+
+```bash
+# See what's changed between DB and files
+ddev drush config:status
+
+# See the diff for a specific config
+ddev drush config:diff system.site
+```
+
+### 3.5 Exercises
+
+1. **Visit** https://drupal-tutorial.ddev.site/events — see the Events table view
+2. **Edit the View**: Structure → Views → Upcoming Events → Edit
+   - Try adding an **exposed filter** for Event Category (so visitors can filter by category)
+   - Click "Add" next to Filter Criteria → find "Event Category" → check "Expose this filter"
+3. **Test the block layout**: Structure → Block layout — see where blocks are placed
+4. **Test roles** in an incognito window with `editor`/`editor` and `manager`/`manager`
+5. **Try config round-trip**:
+   ```bash
+   # Make a change in the UI (e.g., rename site: Configuration → Basic site settings)
+   ddev drush config:status    # See the change detected
+   ddev drush cex -y           # Export it
+   git diff config/sync/       # See the YAML diff
+   ```
+
+### 3.6 Drush Commands for Site Building
+
+```bash
+# Views
+ddev drush views:list                    # List all views
+ddev drush views:execute upcoming_events # Preview view output
+
+# Blocks
+ddev drush block:list olivero            # List blocks in olivero theme
+
+# Users & Roles
+ddev drush user:list                     # List all users
+ddev drush user:role:add event_editor editor  # Add role to user
+ddev drush role:list                     # List all roles
+
+# Config Management
+ddev drush cex -y                        # Export config
+ddev drush cim -y                        # Import config
+ddev drush config:status                 # Check for changes
+ddev drush config:get system.site        # View a config object
+ddev drush config:set system.site name "New Name"  # Change config via CLI
+```
+
+---
+
+## What's Next: Phase 4 — Theming
+
+In Phase 4, you'll learn to:
+- Create a **custom sub-theme** based on Olivero
+- Master **Twig templating** (Drupal's template engine)
+- Override templates for nodes, pages, and blocks
+- Define and attach **CSS/JS asset libraries**
+
+**Say "Phase 4" when you're ready!**

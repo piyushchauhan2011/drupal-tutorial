@@ -1,0 +1,14 @@
+uuid: a849f2ae-59e3-4169-a4b6-9cdcac744a6b
+langcode: en
+status: true
+dependencies:
+  config:
+    - user.role.event_manager
+  module:
+    - user
+id: user_remove_role_action.event_manager
+label: 'Remove the Event Manager role from the selected user(s)'
+type: user
+plugin: user_remove_role_action
+configuration:
+  rid: event_manager

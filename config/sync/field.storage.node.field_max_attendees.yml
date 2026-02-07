@@ -1,0 +1,20 @@
+uuid: 666521c0-a509-444d-bd03-fdd74048c808
+langcode: en
+status: true
+dependencies:
+  module:
+    - node
+id: node.field_max_attendees
+field_name: field_max_attendees
+entity_type: node
+type: integer
+settings:
+  unsigned: false
+  size: normal
+module: core
+locked: false
+cardinality: 1
+translatable: true
+indexes: {  }
+persist_with_no_fields: false
+custom_storage: false

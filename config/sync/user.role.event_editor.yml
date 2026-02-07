@@ -1,0 +1,22 @@
+uuid: adff61ff-5b46-4cf3-9865-8bff458baac1
+langcode: en
+status: true
+dependencies:
+  config:
+    - node.type.event
+  module:
+    - node
+    - system
+    - toolbar
+id: event_editor
+label: 'Event Editor'
+weight: 4
+is_admin: false
+permissions:
+  - 'access content'
+  - 'access content overview'
+  - 'access toolbar'
+  - 'create event content'
+  - 'delete own event content'
+  - 'edit own event content'
+  - 'view the administration theme'

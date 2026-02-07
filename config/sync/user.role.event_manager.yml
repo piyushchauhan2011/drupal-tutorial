@@ -1,0 +1,28 @@
+uuid: caa365ff-8ea8-404d-aba5-4fba1857b62a
+langcode: en
+status: true
+dependencies:
+  config:
+    - node.type.event
+    - taxonomy.vocabulary.event_category
+  module:
+    - node
+    - system
+    - taxonomy
+    - toolbar
+id: event_manager
+label: 'Event Manager'
+weight: 5
+is_admin: false
+permissions:
+  - 'access content'
+  - 'access content overview'
+  - 'access toolbar'
+  - 'administer taxonomy'
+  - 'create event content'
+  - 'create terms in event_category'
+  - 'delete any event content'
+  - 'delete terms in event_category'
+  - 'edit any event content'
+  - 'edit terms in event_category'
+  - 'view the administration theme'
