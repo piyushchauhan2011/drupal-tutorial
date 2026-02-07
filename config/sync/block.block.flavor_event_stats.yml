@@ -1,0 +1,22 @@
+uuid: b76ed722-3066-4952-afc1-b968044f8a0d
+langcode: en
+status: true
+dependencies:
+  module:
+    - event_registration
+  theme:
+    - flavor
+id: flavor_event_stats
+theme: flavor
+region: sidebar
+weight: 5
+provider: null
+plugin: event_registration_stats
+settings:
+  id: event_registration_stats
+  label: 'Registration Stats'
+  label_display: visible
+  provider: event_registration
+  display_count: 5
+  block_title: 'Registration Stats'
+visibility: {  }

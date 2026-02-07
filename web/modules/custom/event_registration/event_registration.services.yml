@@ -28,3 +28,20 @@ services:
       - '@entity_type.manager'
       - '@current_user'
       - '@cache_tags.invalidator'
+      - '@event_dispatcher'
+
+  # Event subscriber that reacts to registration events.
+  # Tagged with 'event_subscriber' so the event dispatcher discovers it.
+  event_registration.registration_subscriber:
+    class: Drupal\event_registration\EventSubscriber\RegistrationSubscriber
+    arguments:
+      - '@logger.factory'
+      - '@config.factory'
+    tags:
+      - { name: event_subscriber }
+
+  # Helper service demonstrating EntityQuery patterns.
+  event_registration.query_helper:
+    class: Drupal\event_registration\Service\EventQueryHelper
+    arguments:
+      - '@entity_type.manager'

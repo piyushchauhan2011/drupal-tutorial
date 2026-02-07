@@ -8,7 +8,10 @@ use Drupal\Core\Cache\CacheTagsInvalidatorInterface;
 use Drupal\Core\Database\Connection;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Session\AccountProxyInterface;
+use Drupal\event_registration\Event\RegistrationEvent;
+use Drupal\event_registration\Event\RegistrationEvents;
 use Drupal\node\NodeInterface;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
  * Service for managing event registrations.
@@ -41,6 +44,7 @@ class RegistrationManager {
     protected readonly EntityTypeManagerInterface $entityTypeManager,
     protected readonly AccountProxyInterface $currentUser,
     protected readonly CacheTagsInvalidatorInterface $cacheTagsInvalidator,
+    protected readonly EventDispatcherInterface $eventDispatcher,
   ) {}
 
   /**
@@ -78,6 +82,10 @@ class RegistrationManager {
       'event_registration:' . $event->id(),
       'event_registration_list',
     ]);
+
+    // Dispatch a custom event so other modules can react.
+    $registration_event = new RegistrationEvent($event, $name, $email, $id);
+    $this->eventDispatcher->dispatch($registration_event, RegistrationEvents::REGISTRATION_CREATED);
 
     return $id;
   }

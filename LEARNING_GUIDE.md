@@ -1773,13 +1773,334 @@ use `hook_update_N()` with `$schema = \Drupal::database()->schema()`.
 
 ---
 
-## What's Next: Phase 7 — Custom Module Development (Intermediate)
+## Phase 7: Custom Module Development (Intermediate)
 
-In Phase 7, you'll learn to:
-- Create **custom Block plugins**
-- Build **Event Subscribers** (Symfony events)
-- Create a **custom content entity** (Registration entity)
-- Use **EntityQuery** for complex data retrieval
-- Understand the **Plugin system** (annotations & attributes)
+Building on Phase 6, we added plugins, event-driven architecture, and advanced
+entity querying to the `event_registration` module.
 
-**Say "Phase 7" when you're ready!**
+### 7.1 The Plugin System
+
+Plugins are Drupal's **primary extension mechanism**. They are swappable,
+discoverable, configurable PHP objects.
+
+#### Plugin Types in Drupal
+
+| Plugin Type | What It Does | Discovery |
+|------------|-------------|-----------|
+| **Block** | UI blocks placed in regions | `#[Block]` attribute |
+| **Field Formatter** | How field values display | `#[FieldFormatter]` attribute |
+| **Field Widget** | How fields appear in forms | `#[FieldWidget]` attribute |
+| **Image Effect** | Image manipulations (resize, crop) | Annotation |
+| **Condition** | Visibility conditions for blocks | Annotation |
+| **Migration** | Data migration plugins | YAML / Annotation |
+| **QueueWorker** | Background task processing | `#[QueueWorker]` attribute |
+
+#### Plugin Discovery: Attributes (Drupal 11)
+
+Drupal 11 uses **PHP 8 Attributes** for plugin discovery:
+
+```php
+use Drupal\Core\Block\Attribute\Block;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
+
+#[Block(
+  id: "event_registration_stats",
+  admin_label: new TranslatableMarkup("Event Registration Stats"),
+  category: new TranslatableMarkup("Custom"),
+)]
+class EventStatsBlock extends BlockBase { ... }
+```
+
+The attribute tells Drupal's plugin manager:
+- **id** — Unique machine name
+- **admin_label** — Human-readable name (shown in Block Layout)
+- **category** — Grouping in the UI
+
+#### vs Annotations (Drupal 8–10 style, still supported)
+
+```php
+/**
+ * @Block(
+ *   id = "event_registration_stats",
+ *   admin_label = @Translation("Event Registration Stats"),
+ *   category = @Translation("Custom"),
+ * )
+ */
+class EventStatsBlock extends BlockBase { ... }
+```
+
+Attributes are preferred in Drupal 11 — they're native PHP, type-safe, and
+IDE-friendly. Annotations still work but are deprecated for new code.
+
+### 7.2 Custom Block Plugin
+
+We created `EventStatsBlock` that displays registration statistics.
+
+#### Block Plugin Lifecycle
+
+```
+┌─ BlockBase ─────────────────────────────────────────────┐
+│                                                          │
+│  build()                → Returns render array (content) │
+│  defaultConfiguration() → Default settings               │
+│  blockForm()            → Settings form in Block UI      │
+│  blockValidate()        → Validate settings              │
+│  blockSubmit()          → Save settings                  │
+│  access()               → Custom access logic            │
+│  getCacheContexts()     → Cache vary-by                  │
+│  getCacheTags()         → Cache invalidation tags        │
+│  getCacheMaxAge()       → Cache lifetime                 │
+│                                                          │
+└──────────────────────────────────────────────────────────┘
+```
+
+#### Key Code Patterns
+
+**Dependency injection in plugins** — Plugins have extra constructor params:
+
+```php
+class EventStatsBlock extends BlockBase implements ContainerFactoryPluginInterface {
+  public function __construct(
+    array $configuration,          // Block placement config
+    $plugin_id,                    // The plugin machine name
+    $plugin_definition,            // Metadata from the attribute
+    protected readonly RegistrationManager $registrationManager,  // Our service
+  ) {
+    parent::__construct($configuration, $plugin_id, $plugin_definition);
+  }
+
+  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition): static {
+    return new static($configuration, $plugin_id, $plugin_definition,
+      $container->get('event_registration.manager'),
+    );
+  }
+}
+```
+
+**Per-placement configuration** — Each block placement can have its own settings:
+
+```php
+public function defaultConfiguration(): array {
+  return ['display_count' => 5, 'block_title' => 'Registration Stats'];
+}
+
+public function blockForm($form, FormStateInterface $form_state): array {
+  $form['display_count'] = [
+    '#type' => 'number',
+    '#title' => $this->t('Events to display'),
+    '#default_value' => $this->configuration['display_count'],
+  ];
+  return $form;
+}
+```
+
+The block is now placed in the sidebar — visit any page to see it.
+
+### 7.3 Events & Event Subscribers
+
+#### Hooks vs Events
+
+| Hooks (procedural) | Events (OOP) |
+|-------------------|-------------|
+| `function mymod_node_delete()` | `class MySubscriber implements EventSubscriberInterface` |
+| In `.module` file | In `src/EventSubscriber/` |
+| No priority control | Priority-ordered |
+| Can't stop execution | Can stop propagation |
+| Drupal-specific | Symfony standard |
+
+Both are valid. Hooks are simpler; events are more powerful and testable.
+
+#### Our Custom Event System
+
+**1. Event class** (`src/Event/RegistrationEvent.php`)
+
+Carries typed data about the registration:
+
+```php
+class RegistrationEvent extends Event {
+  public function __construct(
+    protected readonly NodeInterface $event,
+    protected readonly string $name,
+    protected readonly string $email,
+    protected readonly int $registrationId,
+  ) {}
+
+  public function getEventNode(): NodeInterface { return $this->event; }
+  public function getRegistrantName(): string { return $this->name; }
+  public function getRegistrantEmail(): string { return $this->email; }
+}
+```
+
+**2. Event names** (`src/Event/RegistrationEvents.php`)
+
+Constants for event names — prevents typos:
+
+```php
+final class RegistrationEvents {
+  const REGISTRATION_CREATED = 'event_registration.registration_created';
+  const REGISTRATION_CANCELLED = 'event_registration.registration_cancelled';
+}
+```
+
+**3. Dispatching** (in `RegistrationManager::register()`)
+
+```php
+$registration_event = new RegistrationEvent($event, $name, $email, $id);
+$this->eventDispatcher->dispatch($registration_event, RegistrationEvents::REGISTRATION_CREATED);
+```
+
+**4. Subscribing** (`src/EventSubscriber/RegistrationSubscriber.php`)
+
+```php
+class RegistrationSubscriber implements EventSubscriberInterface {
+  public static function getSubscribedEvents(): array {
+    return [
+      RegistrationEvents::REGISTRATION_CREATED => [
+        ['onRegistrationCreated', 100],  // Priority 100 (runs first)
+        ['logRegistration', 50],          // Priority 50 (runs second)
+      ],
+    ];
+  }
+
+  public function onRegistrationCreated(RegistrationEvent $event): void {
+    // Send notification email...
+  }
+
+  public function logRegistration(RegistrationEvent $event): void {
+    $this->logger->notice('New registration: @name for "@event".', [...]);
+  }
+}
+```
+
+**5. Service registration** (in `services.yml`)
+
+```yaml
+event_registration.registration_subscriber:
+  class: Drupal\event_registration\EventSubscriber\RegistrationSubscriber
+  arguments: ['@logger.factory', '@config.factory']
+  tags:
+    - { name: event_subscriber }    # ← This tag is required!
+```
+
+The `event_subscriber` tag tells the event dispatcher to discover this class.
+
+### 7.4 EntityQuery
+
+EntityQuery is Drupal's **entity-aware query builder** — like Views but in code.
+
+#### Basic Pattern
+
+```php
+$nids = \Drupal::entityTypeManager()->getStorage('node')->getQuery()
+  ->accessCheck(TRUE)                           // REQUIRED: respect permissions?
+  ->condition('type', 'event')                  // Content type
+  ->condition('status', 1)                      // Published
+  ->condition('field_event_date.value', $now, '>=')  // Date comparison
+  ->sort('field_event_date.value', 'ASC')       // Order by date
+  ->range(0, 10)                                // Limit 10
+  ->execute();                                  // Returns array of entity IDs
+
+$nodes = \Drupal::entityTypeManager()->getStorage('node')->loadMultiple($nids);
+```
+
+#### Query Operators
+
+| Operator | SQL Equivalent | Example |
+|----------|---------------|---------|
+| `=` (default) | `=` | `->condition('type', 'event')` |
+| `<>` | `!=` | `->condition('status', 0, '<>')` |
+| `>`, `>=`, `<`, `<=` | Same | `->condition('field_max_attendees', 100, '>')` |
+| `IN` | `IN (...)` | `->condition('type', ['event', 'article'], 'IN')` |
+| `NOT IN` | `NOT IN` | `->condition('uid', [1, 2], 'NOT IN')` |
+| `BETWEEN` | `BETWEEN` | `->condition('created', [$start, $end], 'BETWEEN')` |
+| `CONTAINS` | `LIKE %x%` | `->condition('title', 'drupal', 'CONTAINS')` |
+| `STARTS_WITH` | `LIKE x%` | `->condition('title', 'Drupal', 'STARTS_WITH')` |
+
+#### OR Conditions
+
+```php
+$or = $query->orConditionGroup()
+  ->condition('field_max_attendees', 0)
+  ->notExists('field_max_attendees');
+$query->condition($or);
+```
+
+#### Common Patterns
+
+```php
+// Count query
+$count = $storage->getQuery()->accessCheck(FALSE)
+  ->condition('type', 'event')->count()->execute();
+
+// Check if field has a value
+$query->exists('field_event_image');
+
+// Check if field is empty
+$query->notExists('field_registration_link');
+
+// Query by entity reference
+$query->condition('field_event_category', $term_id);
+
+// Query by user (author)
+$query->condition('uid', $user_id);
+```
+
+#### EntityQuery vs Database Query vs Views
+
+| Tool | Use When |
+|------|---------|
+| **EntityQuery** | Querying entities in code, need access control |
+| **Database query** | Custom tables, complex JOINs, raw performance |
+| **Views** | Building listing pages/blocks via the UI |
+
+### 7.5 New Files Added in Phase 7
+
+```
+src/Plugin/Block/EventStatsBlock.php     ← Custom block plugin with config
+src/Event/RegistrationEvent.php          ← Custom event class (data carrier)
+src/Event/RegistrationEvents.php         ← Event name constants
+src/EventSubscriber/RegistrationSubscriber.php  ← Reacts to registrations
+src/Service/EventQueryHelper.php         ← EntityQuery examples
+```
+
+### 7.6 Exercises
+
+1. **See the Stats block**: Visit any page — check the sidebar for "Registration Stats"
+2. **Configure the block**: Structure → Block layout → find "Event Registration Stats" → Configure
+3. **View log entries**: Reports → Recent log messages — filter by "event_registration" to see subscriber logs
+4. **Try EntityQuery**: Run in Drush:
+   ```bash
+   ddev drush php-eval "\$h = \Drupal::service('event_registration.query_helper'); echo 'Events: ' . \$h->countPublishedEvents();"
+   ```
+5. **Create another block plugin**: Duplicate `EventStatsBlock.php`, change the ID and build method
+6. **Add a new event subscriber**: Subscribe to `KernelEvents::REQUEST` to log all page views
+7. **Study the code flow**: Follow a registration from form submit → service → event dispatch → subscriber
+
+### 7.7 Drush Commands
+
+```bash
+# Rebuild cache after adding plugins/subscribers
+ddev drush cr
+
+# Check recent log messages (event subscriber logs here)
+ddev drush watchdog:show --count=10
+
+# Test EntityQuery
+ddev drush php-eval "\$h = \Drupal::service('event_registration.query_helper'); \$events = \$h->getFeaturedEvents(); foreach (\$events as \$e) echo \$e->label() . PHP_EOL;"
+
+# List all block plugins
+ddev drush ev "print_r(array_keys(\Drupal::service('plugin.manager.block')->getDefinitions()));"
+```
+
+---
+
+## What's Next: Phase 8 — Advanced Topics
+
+In Phase 8, you'll learn:
+- **Caching strategies** (cache tags, contexts, max-age)
+- **REST API** and decoupled architecture
+- **Automated testing** (PHPUnit, Functional, Kernel tests)
+- **Performance optimization** and best practices
+- **Security** considerations in Drupal development
+
+**Say "Phase 8" when you're ready!**
