@@ -23,6 +23,26 @@
   transform: translateY(-2px);
 }
 
+/* Hide all field labels inside the card — we handle layout ourselves */
+.event-card .field__label,
+.event-card .field > .field__label {
+  display: none !important;
+}
+
+/* Remove the inline-label layout so fields don't show as "Label: Value" */
+.event-card .field--label-inline {
+  display: block;
+}
+
+.event-card .field--label-inline .field__label {
+  display: none !important;
+}
+
+/* Normalize field item display */
+.event-card .field__item {
+  display: inline;
+}
+
 .event-card__header {
   display: flex;
   justify-content: space-between;
@@ -70,6 +90,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 1.25rem;
+  align-items: center;
   color: var(--flavor-text-light, #64748b);
   font-size: 0.9rem;
 }
@@ -80,9 +101,14 @@
   gap: 0.35rem;
 }
 
-.event-card__meta-item::before {
-  font-weight: bold;
-  color: var(--flavor-primary, #2563eb);
+.event-card__meta-item--date::before {
+  content: "\1F4C5";
+  margin-right: 0.25rem;
+}
+
+.event-card__meta-item--location::before {
+  content: "\1F4CD";
+  margin-right: 0.25rem;
 }
 
 .event-card__body {
@@ -96,9 +122,11 @@
   align-items: center;
   padding-top: 1rem;
   border-top: 1px solid var(--flavor-border, #e2e8f0);
+  gap: 1rem;
 }
 
-.event-card__link {
+/* Style the registration link field's inner <a> */
+.event-card__registration a {
   display: inline-flex;
   align-items: center;
   padding: 0.5rem 1.25rem;
@@ -111,7 +139,7 @@
   transition: background-color 0.2s ease;
 }
 
-.event-card__link:hover {
+.event-card__registration a:hover {
   background-color: var(--flavor-primary-dark, #1d4ed8);
   color: var(--flavor-white, #fff);
 }
@@ -119,4 +147,16 @@
 .event-card__attendees {
   font-size: 0.85rem;
   color: var(--flavor-text-light, #64748b);
+}
+
+.event-card__attendees::before {
+  content: "\1F465 Max attendees: ";
+}
+
+/* Submitted info styling */
+.event-card .node__meta {
+  font-size: 0.8rem;
+  color: var(--flavor-text-light, #94a3b8);
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--flavor-border, #e2e8f0);
 }

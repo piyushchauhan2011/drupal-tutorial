@@ -51,14 +51,13 @@
 <article{{ attributes.addClass(classes) }}>
 
   {# ── Header: Title + Featured Badge ── #}
+  {# Use visually-hidden h2 to avoid duplicate with the page title block #}
+  {{ title_prefix }}
+  {{ title_suffix }}
   <div class="event-card__header">
-    <div>
-      {{ title_prefix }}
-      <h1{{ title_attributes.addClass('event-card__title') }}>
-        {{ label }}
-      </h1>
-      {{ title_suffix }}
-    </div>
+    <h2{{ title_attributes.addClass('event-card__title') }}>
+      {{ label }}
+    </h2>
 
     {% if is_featured %}
       <span class="event-card__badge event-card__badge--featured">
@@ -70,14 +69,14 @@
   {# ── Meta: Date, Location, Category ── #}
   <div class="event-card__meta">
     {% if content.field_event_date %}
-      <div class="event-card__meta-item">
-        📅 {{ content.field_event_date }}
+      <div class="event-card__meta-item event-card__meta-item--date">
+        {{ content.field_event_date }}
       </div>
     {% endif %}
 
     {% if event_location %}
-      <div class="event-card__meta-item">
-        📍 {{ event_location }}
+      <div class="event-card__meta-item event-card__meta-item--location">
+        {{ event_location }}
       </div>
     {% endif %}
 
@@ -103,14 +102,14 @@
   {# ── Footer: Registration Link + Attendees ── #}
   <div class="event-card__footer">
     {% if content.field_registration_link|render|trim %}
-      <div>
+      <div class="event-card__registration">
         {{ content.field_registration_link }}
       </div>
     {% endif %}
 
     {% if content.field_max_attendees|render|trim %}
       <div class="event-card__attendees">
-        👥 {{ 'Max attendees:'|t }} {{ content.field_max_attendees }}
+        {{ content.field_max_attendees }}
       </div>
     {% endif %}
   </div>
