@@ -1,0 +1,15 @@
+global-styling:
+  version: 1.0
+  css:
+    theme:
+      css/style.css: {}
+  js:
+    js/flavor.js: {}
+  dependencies:
+    - core/drupal
+
+event-card:
+  version: 1.0
+  css:
+    component:
+      css/components/event-card.css: {}

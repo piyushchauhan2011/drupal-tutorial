@@ -1,0 +1,28 @@
+uuid: 4b9354ed-c721-4a8d-b1eb-76900f24414c
+langcode: en
+status: true
+dependencies:
+  content:
+    - 'block_content:basic:3229f089-c471-4b23-8080-51e9dd49857c'
+  module:
+    - block_content
+    - system
+  theme:
+    - flavor
+id: flavor_welcome_block
+theme: flavor
+region: highlighted
+weight: 0
+provider: null
+plugin: 'block_content:3229f089-c471-4b23-8080-51e9dd49857c'
+settings:
+  id: 'block_content:3229f089-c471-4b23-8080-51e9dd49857c'
+  label: Welcome
+  label_display: '0'
+  provider: block_content
+  view_mode: full
+visibility:
+  request_path:
+    id: request_path
+    negate: false
+    pages: '<front>'

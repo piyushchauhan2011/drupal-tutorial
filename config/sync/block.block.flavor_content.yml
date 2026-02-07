@@ -1,0 +1,22 @@
+uuid: 56d3ddf6-de08-4006-bf77-0d69eca2581e
+langcode: en
+status: true
+dependencies:
+  module:
+    - system
+  theme:
+    - flavor
+_core:
+  default_config_hash: erQSEZF2XUjNmgTl0uNRBzmg18ZGXwUcw2FhApoeuHk
+id: flavor_content
+theme: flavor
+region: content
+weight: 0
+provider: null
+plugin: system_main_block
+settings:
+  id: system_main_block
+  label: 'Main page content'
+  label_display: '0'
+  provider: system
+visibility: {  }

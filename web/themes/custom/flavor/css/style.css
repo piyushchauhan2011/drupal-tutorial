@@ -1,0 +1,133 @@
+/**
+ * @file
+ * Flavor theme - Global styles.
+ *
+ * This file demonstrates how a sub-theme can override and extend
+ * the parent theme's (Olivero) styles.
+ */
+
+/* ============================================================
+   CSS Custom Properties (Variables)
+   Override Olivero's color scheme with our own palette.
+   ============================================================ */
+:root {
+  /* Primary colors - a warm, modern palette */
+  --flavor-primary: #2563eb;
+  --flavor-primary-dark: #1d4ed8;
+  --flavor-primary-light: #dbeafe;
+  --flavor-accent: #f59e0b;
+  --flavor-accent-dark: #d97706;
+  --flavor-text: #1e293b;
+  --flavor-text-light: #64748b;
+  --flavor-bg: #f8fafc;
+  --flavor-white: #ffffff;
+  --flavor-border: #e2e8f0;
+  --flavor-success: #10b981;
+  --flavor-danger: #ef4444;
+}
+
+/* ============================================================
+   Typography Overrides
+   ============================================================ */
+body {
+  color: var(--flavor-text);
+}
+
+h1, h2, h3, h4, h5, h6 {
+  color: var(--flavor-text);
+}
+
+a {
+  color: var(--flavor-primary);
+}
+
+a:hover {
+  color: var(--flavor-primary-dark);
+}
+
+/* ============================================================
+   Site Header Customizations
+   ============================================================ */
+.site-header {
+  border-bottom: 3px solid var(--flavor-primary);
+}
+
+/* ============================================================
+   Content Enhancements
+   ============================================================ */
+.node--type-event .node__content {
+  padding: 1.5rem 0;
+}
+
+.node--type-event .field--name-field-event-date {
+  font-size: 1.1rem;
+  color: var(--flavor-primary);
+  font-weight: 600;
+}
+
+.node--type-event .field--name-field-location {
+  color: var(--flavor-text-light);
+  font-style: italic;
+}
+
+.node--type-event .field--name-field-featured {
+  display: inline-block;
+  padding: 0.25rem 0.75rem;
+  background-color: var(--flavor-accent);
+  color: var(--flavor-white);
+  border-radius: 4px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+/* ============================================================
+   Views Table Styling
+   ============================================================ */
+.view-upcoming-events .views-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: 100%;
+}
+
+.view-upcoming-events .views-table thead th {
+  background-color: var(--flavor-primary);
+  color: var(--flavor-white);
+  padding: 0.75rem 1rem;
+  text-align: left;
+  font-weight: 600;
+}
+
+.view-upcoming-events .views-table tbody tr:nth-child(even) {
+  background-color: var(--flavor-primary-light);
+}
+
+.view-upcoming-events .views-table tbody td {
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--flavor-border);
+}
+
+/* ============================================================
+   Sidebar Block Styling
+   ============================================================ */
+.layout-sidebar-first .block {
+  background: var(--flavor-white);
+  border: 1px solid var(--flavor-border);
+  border-radius: 8px;
+  padding: 1.25rem;
+  margin-bottom: 1.5rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.layout-sidebar-first .block h2 {
+  font-size: 1.2rem;
+  border-bottom: 2px solid var(--flavor-primary);
+  padding-bottom: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+/* ============================================================
+   Footer Customizations
+   ============================================================ */
+.site-footer {
+  border-top: 3px solid var(--flavor-primary);
+}

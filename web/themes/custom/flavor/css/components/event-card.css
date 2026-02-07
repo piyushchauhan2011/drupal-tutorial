@@ -1,0 +1,122 @@
+/**
+ * @file
+ * Styles for the event card template.
+ *
+ * This is a separate library that gets attached only to event node templates,
+ * demonstrating how to conditionally load CSS.
+ */
+
+.event-card {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+  padding: 1.5rem;
+  border: 1px solid var(--flavor-border, #e2e8f0);
+  border-radius: 12px;
+  background: var(--flavor-white, #ffffff);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  transition: box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.event-card:hover {
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+  transform: translateY(-2px);
+}
+
+.event-card__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.event-card__title {
+  font-size: 1.5rem;
+  margin: 0;
+  line-height: 1.3;
+}
+
+.event-card__title a {
+  text-decoration: none;
+}
+
+.event-card__title a:hover {
+  text-decoration: underline;
+}
+
+.event-card__badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25rem 0.75rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+
+.event-card__badge--featured {
+  background-color: var(--flavor-accent, #f59e0b);
+  color: var(--flavor-white, #fff);
+}
+
+.event-card__badge--category {
+  background-color: var(--flavor-primary-light, #dbeafe);
+  color: var(--flavor-primary-dark, #1d4ed8);
+}
+
+.event-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  color: var(--flavor-text-light, #64748b);
+  font-size: 0.9rem;
+}
+
+.event-card__meta-item {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.event-card__meta-item::before {
+  font-weight: bold;
+  color: var(--flavor-primary, #2563eb);
+}
+
+.event-card__body {
+  line-height: 1.6;
+  color: var(--flavor-text, #1e293b);
+}
+
+.event-card__footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: 1rem;
+  border-top: 1px solid var(--flavor-border, #e2e8f0);
+}
+
+.event-card__link {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.5rem 1.25rem;
+  background-color: var(--flavor-primary, #2563eb);
+  color: var(--flavor-white, #fff);
+  border-radius: 6px;
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 0.9rem;
+  transition: background-color 0.2s ease;
+}
+
+.event-card__link:hover {
+  background-color: var(--flavor-primary-dark, #1d4ed8);
+  color: var(--flavor-white, #fff);
+}
+
+.event-card__attendees {
+  font-size: 0.85rem;
+  color: var(--flavor-text-light, #64748b);
+}

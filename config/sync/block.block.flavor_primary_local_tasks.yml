@@ -1,0 +1,22 @@
+uuid: 378ee8d6-c693-4de9-9f73-29d4731e3124
+langcode: en
+status: true
+dependencies:
+  theme:
+    - flavor
+_core:
+  default_config_hash: nGE3EoPQQaQCuqTUtZgw0-KIzmrqdKDzdNQf2JyPUt4
+id: flavor_primary_local_tasks
+theme: flavor
+region: highlighted
+weight: -4
+provider: null
+plugin: local_tasks_block
+settings:
+  id: local_tasks_block
+  label: 'Primary tabs'
+  label_display: '0'
+  provider: core
+  primary: true
+  secondary: false
+visibility: {  }

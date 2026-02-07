@@ -673,12 +673,369 @@ ddev drush config:set system.site name "New Name"  # Change config via CLI
 
 ---
 
-## What's Next: Phase 4 — Theming
+## Phase 4: Theming
 
-In Phase 4, you'll learn to:
-- Create a **custom sub-theme** based on Olivero
-- Master **Twig templating** (Drupal's template engine)
-- Override templates for nodes, pages, and blocks
-- Define and attach **CSS/JS asset libraries**
+Theming controls how your Drupal site looks. Drupal uses **Twig** (a PHP
+template engine from Symfony) for HTML markup, **asset libraries** for CSS/JS,
+and **preprocess functions** for passing data to templates.
 
-**Say "Phase 4" when you're ready!**
+### 4.1 Theme Architecture
+
+#### Base Theme vs Sub-Theme
+
+| Concept | Description |
+|---------|-------------|
+| **Base theme** | Provides the foundation: layout, regions, default templates, CSS |
+| **Sub-theme** | Inherits everything from the base and overrides what you want to change |
+
+We created **Flavor**, a sub-theme of **Olivero** (Drupal 11's default frontend theme).
+
+```
+Olivero (base theme — in core, never edit)
+  └── Flavor (our sub-theme — in web/themes/custom/flavor/)
+```
+
+**Why sub-theme?** You inherit all of Olivero's templates, CSS, and JS. You only
+override what you need to change. When Olivero gets security updates, your
+overrides stay intact.
+
+#### Theme File Structure
+
+```
+web/themes/custom/flavor/
+├── flavor.info.yml           ← Theme metadata (name, base theme, regions, libraries)
+├── flavor.libraries.yml      ← CSS/JS asset library definitions
+├── flavor.theme              ← PHP preprocess functions
+├── css/
+│   ├── style.css             ← Global custom styles
+│   └── components/
+│       └── event-card.css    ← Component-specific styles
+├── js/
+│   └── flavor.js             ← Custom JavaScript (Drupal behaviors)
+└── templates/
+    ├── node/
+    │   └── node--event--full.html.twig  ← Event full view template
+    ├── page/                 ← (page template overrides go here)
+    └── block/                ← (block template overrides go here)
+```
+
+### 4.2 The info.yml File
+
+`flavor.info.yml` is the **identity card** of a theme:
+
+```yaml
+name: Flavor                           # Human-readable name
+type: theme                            # This is a theme (not a module)
+description: A custom sub-theme of Olivero
+base theme: olivero                    # Inherits from Olivero
+core_version_requirement: ^10.3 || ^11 # Compatible Drupal versions
+
+libraries:
+  - flavor/global-styling              # Attach this library to every page
+
+regions:                               # Must re-declare all regions from parent
+  header: Header
+  content: Content
+  sidebar: Sidebar
+  # ... (all regions listed)
+```
+
+**Important:** When you define `regions:` in a sub-theme, you must list ALL
+regions — it completely replaces the parent's region list.
+
+### 4.3 Asset Libraries
+
+Drupal doesn't just dump CSS/JS files on every page. Instead, it uses an
+**asset library system** where you declare libraries and attach them where needed.
+
+#### Defining Libraries (`flavor.libraries.yml`)
+
+```yaml
+# Library 1: Loaded on EVERY page (declared in info.yml)
+global-styling:
+  version: 1.0
+  css:
+    theme:                    # CSS weight group: base < layout < component < state < theme
+      css/style.css: {}
+  js:
+    js/flavor.js: {}
+  dependencies:
+    - core/drupal             # Depends on Drupal.behaviors
+
+# Library 2: Loaded only when attached in a specific template
+event-card:
+  version: 1.0
+  css:
+    component:
+      css/components/event-card.css: {}
+```
+
+#### CSS Weight Groups (SMACSS)
+
+Drupal loads CSS in a specific order using SMACSS categories:
+
+| Group | Weight | Use For |
+|-------|--------|---------|
+| `base` | Lightest | Reset, fonts, variables |
+| `layout` | ↓ | Grid, page structure |
+| `component` | ↓ | Reusable UI components |
+| `state` | ↓ | States (hidden, active, error) |
+| `theme` | Heaviest | Visual overrides, colors |
+
+#### Attaching Libraries in Templates
+
+In Twig, use `attach_library()` to load a library only where needed:
+
+```twig
+{# Load event-card CSS only on event node pages #}
+{{ attach_library('flavor/event-card') }}
+```
+
+This is much better than loading all CSS on every page!
+
+### 4.4 Twig Templating
+
+#### Twig Basics
+
+Twig is Drupal's template engine. Key syntax:
+
+| Syntax | Purpose | Example |
+|--------|---------|---------|
+| `{{ }}` | Print a variable | `{{ label }}` |
+| `{% %}` | Logic (if, for, set) | `{% if is_featured %}` |
+| `{# #}` | Comments | `{# This is a comment #}` |
+
+#### Common Twig Operations
+
+```twig
+{# Variables #}
+{{ node.label }}                        {# Node title #}
+{{ content.field_location }}            {# Render a field #}
+{{ content|without('comment') }}        {# Render all fields except comments #}
+
+{# Filters #}
+{{ label|upper }}                       {# UPPERCASE #}
+{{ body|striptags }}                    {# Remove HTML tags #}
+{{ date|date('F j, Y') }}              {# Format date #}
+{{ 'Hello @name'|t({'@name': user}) }} {# Translation with placeholder #}
+{{ name|clean_class }}                  {# CSS-safe class name #}
+
+{# Conditionals #}
+{% if is_featured %}
+  <span class="badge">Featured</span>
+{% endif %}
+
+{% if content.field_image|render|trim %}
+  {# Field has a value #}
+{% endif %}
+
+{# Loops #}
+{% for item in items %}
+  <li>{{ item.content }}</li>
+{% endfor %}
+
+{# Set variables #}
+{% set classes = ['node', 'node--type-' ~ node.bundle|clean_class] %}
+<article{{ attributes.addClass(classes) }}>
+
+{# Attach a library #}
+{{ attach_library('flavor/event-card') }}
+```
+
+#### Twig Debug Mode
+
+We enabled Twig debugging in `web/sites/default/services.yml`:
+
+```yaml
+parameters:
+  twig.config:
+    debug: true       # Shows template suggestions in HTML comments
+    auto_reload: true  # Recompiles templates when source changes
+    cache: false       # Disables Twig cache (dev only!)
+```
+
+With debug enabled, **view the page source** and you'll see HTML comments like:
+
+```html
+<!-- THEME DEBUG -->
+<!-- THEME HOOK: 'node' -->
+<!-- FILE NAME SUGGESTIONS:
+   * node--event--full.html.twig  ✅ (ACTIVE)
+   * node--event.html.twig
+   * node--1.html.twig
+   * node.html.twig
+-->
+<!-- BEGIN OUTPUT from 'themes/custom/flavor/templates/node/node--event--full.html.twig' -->
+```
+
+This tells you exactly which template is being used and what alternatives exist!
+
+**WARNING:** Always disable Twig debug in production (it's slow and exposes info).
+
+### 4.5 Template Suggestions & Overrides
+
+#### How Drupal Picks Templates
+
+Drupal looks for templates from **most specific to least specific**:
+
+```
+node--1--full.html.twig          ← Node #1 in full view mode (most specific)
+node--event--full.html.twig      ← Event content type in full view mode ✅ (we made this)
+node--event.html.twig            ← Event content type (any view mode)
+node--1.html.twig                ← Node #1 (any view mode)
+node--full.html.twig             ← Any node in full view mode
+node.html.twig                   ← Any node (least specific, from Olivero)
+```
+
+It checks in this order:
+1. **Your sub-theme** (`web/themes/custom/flavor/templates/`)
+2. **Base theme** (`web/core/themes/olivero/templates/`)
+3. **Module that defines the hook** (`web/core/modules/node/templates/`)
+
+#### Creating Template Overrides
+
+To override a template:
+1. Enable Twig debug → view page source → find the template suggestions
+2. Copy the original template to your theme's `templates/` directory
+3. Rename it to match a suggestion
+4. Modify the copy
+
+We created `node--event--full.html.twig` which only applies to Event nodes
+in full view mode. All other nodes still use Olivero's default `node.html.twig`.
+
+#### Custom Theme Suggestions
+
+In `flavor.theme`, we added a custom suggestion:
+
+```php
+function flavor_theme_suggestions_node_alter(array &$suggestions, array $variables): void {
+  $node = $variables['elements']['#node'];
+  if ($node->bundle() === 'event' && $node->get('field_featured')->value) {
+    $suggestions[] = 'node__event__featured';
+    // Now you can create: node--event--featured.html.twig
+  }
+}
+```
+
+### 4.6 Preprocess Functions
+
+Preprocess functions run **before** a template renders, letting you prepare
+variables in PHP rather than doing complex logic in Twig.
+
+#### Location: `flavor.theme`
+
+```php
+/**
+ * Naming convention: THEMENAME_preprocess_HOOK()
+ *
+ * Common hooks: html, page, node, block, field, views_view, region
+ */
+function flavor_preprocess_node(array &$variables): void {
+  $node = $variables['node'];
+
+  if ($node->bundle() === 'event') {
+    // Pass simple values to the template (instead of complex render arrays)
+    $variables['is_featured'] = (bool) $node->get('field_featured')->value;
+    $variables['event_location'] = $node->get('field_location')->value ?? '';
+
+    // Add dynamic CSS classes
+    $term = $node->get('field_event_category')->entity;
+    if ($term) {
+      $variables['attributes']['class'][] = 'event-category--' . strtolower($term->getName());
+    }
+  }
+}
+```
+
+Then in Twig, you use these clean variables:
+
+```twig
+{% if is_featured %}
+  <span class="badge">Featured</span>
+{% endif %}
+<p>📍 {{ event_location }}</p>
+```
+
+**Rule of thumb:** Keep Twig templates for **presentation logic** only.
+Data extraction and business logic belong in preprocess functions.
+
+### 4.7 JavaScript: Drupal Behaviors
+
+Drupal uses a **Behaviors** pattern instead of `$(document).ready()`:
+
+```javascript
+(function (Drupal) {
+  'use strict';
+
+  Drupal.behaviors.flavorEventCards = {
+    // attach() runs on page load AND after every AJAX response
+    attach: function (context, settings) {
+      var cards = context.querySelectorAll('.event-card:not([data-processed])');
+      cards.forEach(function (card) {
+        card.setAttribute('data-processed', 'true');
+        // Your initialization code here
+      });
+    },
+    // detach() runs when content is removed (cleanup)
+    detach: function (context, settings, trigger) {
+      // Cleanup event listeners, intervals, etc.
+    }
+  };
+})(Drupal);
+```
+
+**Why behaviors?** BigPipe, AJAX forms, and Views infinite scroll all insert
+new HTML after page load. Behaviors re-run on new content automatically.
+
+### 4.8 Our Event Card Template
+
+See `web/themes/custom/flavor/templates/node/node--event--full.html.twig`:
+
+Key techniques demonstrated:
+- **`{{ attach_library('flavor/event-card') }}`** — Conditional library loading
+- **`{% set classes = [...] %}`** — Dynamic CSS classes
+- **`{{ attributes.addClass(classes) }}`** — Drupal's attribute system
+- **`{{ content.field_event_date }}`** — Rendering individual fields
+- **`{{ content|without('comment') }}`** — Excluding fields
+- **`{% if is_featured %}`** — Using preprocess variables
+- **`{{ 'Featured'|t }}`** — Translatable strings
+
+### 4.9 Exercises
+
+1. **View the Event card**: Visit https://drupal-tutorial.ddev.site/node/1 — see the new styled Event card
+2. **Inspect Twig debug**: Right-click → View Page Source → search for `THEME DEBUG` to see template suggestions
+3. **Modify the template**: Edit `node--event--full.html.twig` — change something, refresh (no cache clear needed with debug on!)
+4. **Override another template**: Copy a block template from Olivero to `templates/block/` and customize it
+5. **Explore CSS variables**: Change `--flavor-primary` in `css/style.css` and refresh
+6. **Read the .theme file**: Study the preprocess functions in `flavor.theme`
+
+### 4.10 Drush Commands for Theming
+
+```bash
+# List all themes
+ddev drush theme:list
+
+# Enable a theme
+ddev drush theme:enable flavor
+
+# Set default theme
+ddev drush config:set system.theme default flavor -y
+
+# Clear cache (needed after template changes if debug is off)
+ddev drush cr
+
+# Check active theme
+ddev drush config:get system.theme
+```
+
+---
+
+## What's Next: Phase 5 — Drush & CLI Tools
+
+In Phase 5, you'll learn to:
+- Master all essential **Drush commands**
+- **Composer workflows** for managing dependencies
+- Database operations and site maintenance
+- Automating tasks with Drush scripts
+
+**Say "Phase 5" when you're ready!**

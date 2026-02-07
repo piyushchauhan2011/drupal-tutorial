@@ -1,0 +1,125 @@
+{#
+/**
+ * @file
+ * Flavor's theme implementation to display an Event node in full view mode.
+ *
+ * TEMPLATE SUGGESTION NAMING:
+ * ───────────────────────────
+ * Drupal uses a naming convention to pick the most specific template:
+ *   node.html.twig              ← Base (all nodes)
+ *   node--event.html.twig       ← All Event nodes
+ *   node--event--full.html.twig ← Event nodes in "full" view mode (this file)
+ *   node--1.html.twig           ← Only node with ID 1
+ *
+ * The more specific the name, the higher priority it gets.
+ *
+ * AVAILABLE VARIABLES:
+ * ────────────────────
+ * - node: The node entity object
+ * - label: The node title
+ * - content: All rendered field values
+ * - content.field_event_date: Rendered date range
+ * - content.field_location: Rendered location
+ * - content.field_event_category: Rendered category reference
+ * - content.field_event_image: Rendered media image
+ * - content.field_registration_link: Rendered link
+ * - content.field_max_attendees: Rendered attendee count
+ * - content.field_featured: Rendered featured flag
+ * - content.body: Rendered body text
+ * - url: Direct URL of the node
+ * - date: Authored date
+ * - author_name: Author display name
+ *
+ * CUSTOM VARIABLES (from flavor_preprocess_node in flavor.theme):
+ * - is_featured: Boolean, whether this is a featured event
+ * - event_location: Plain text location value
+ */
+#}
+
+{# Attach the event-card CSS library only for this template #}
+{{ attach_library('flavor/event-card') }}
+
+{%
+  set classes = [
+    'node',
+    'node--type-' ~ node.bundle|clean_class,
+    'node--view-mode-' ~ view_mode|clean_class,
+    'event-card',
+  ]
+%}
+
+<article{{ attributes.addClass(classes) }}>
+
+  {# ── Header: Title + Featured Badge ── #}
+  <div class="event-card__header">
+    <div>
+      {{ title_prefix }}
+      <h1{{ title_attributes.addClass('event-card__title') }}>
+        {{ label }}
+      </h1>
+      {{ title_suffix }}
+    </div>
+
+    {% if is_featured %}
+      <span class="event-card__badge event-card__badge--featured">
+        {{ 'Featured'|t }}
+      </span>
+    {% endif %}
+  </div>
+
+  {# ── Meta: Date, Location, Category ── #}
+  <div class="event-card__meta">
+    {% if content.field_event_date %}
+      <div class="event-card__meta-item">
+        📅 {{ content.field_event_date }}
+      </div>
+    {% endif %}
+
+    {% if event_location %}
+      <div class="event-card__meta-item">
+        📍 {{ event_location }}
+      </div>
+    {% endif %}
+
+    {% if content.field_event_category %}
+      <span class="event-card__badge event-card__badge--category">
+        {{ content.field_event_category }}
+      </span>
+    {% endif %}
+  </div>
+
+  {# ── Image ── #}
+  {% if content.field_event_image|render|trim %}
+    <div class="event-card__image">
+      {{ content.field_event_image }}
+    </div>
+  {% endif %}
+
+  {# ── Body / Description ── #}
+  <div{{ content_attributes.addClass('event-card__body') }}>
+    {{ content.body }}
+  </div>
+
+  {# ── Footer: Registration Link + Attendees ── #}
+  <div class="event-card__footer">
+    {% if content.field_registration_link|render|trim %}
+      <div>
+        {{ content.field_registration_link }}
+      </div>
+    {% endif %}
+
+    {% if content.field_max_attendees|render|trim %}
+      <div class="event-card__attendees">
+        👥 {{ 'Max attendees:'|t }} {{ content.field_max_attendees }}
+      </div>
+    {% endif %}
+  </div>
+
+  {# ── Submitted info ── #}
+  {% if display_submitted %}
+    <div class="node__meta">
+      <span>{{ 'By'|t }} {{ author_name }}, {{ date }}</span>
+    </div>
+  {% endif %}
+
+</article>

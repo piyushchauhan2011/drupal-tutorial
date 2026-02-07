@@ -1,0 +1,23 @@
+uuid: 141e3c69-bdc7-4036-9078-0a60d4cc240f
+langcode: en
+status: true
+dependencies:
+  module:
+    - search
+  theme:
+    - flavor
+_core:
+  default_config_hash: pbbed0hdqGDF-_QWVVTWRAwgDIotFuAvWH5mWUZu0fA
+id: flavor_search_form_wide
+theme: flavor
+region: secondary_menu
+weight: -5
+provider: null
+plugin: search_form_block
+settings:
+  id: search_form_block
+  label: 'Search form (wide)'
+  label_display: '0'
+  provider: search
+  page_id: null
+visibility: {  }
