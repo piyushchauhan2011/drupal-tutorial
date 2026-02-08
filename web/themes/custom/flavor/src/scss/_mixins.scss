@@ -1,0 +1,90 @@
+/**
+ * @file
+ * SCSS Mixins — Reusable style patterns.
+ *
+ * MIXINS:
+ * ───────
+ * Mixins are like functions that output CSS. They:
+ * - Accept arguments for customization
+ * - Can include logic (@if, @each, @for)
+ * - Are included with @include
+ * - Reduce repetition across your styles
+ *
+ * USAGE:
+ *   @use 'mixins' as *;
+ *   .my-class { @include button($primary); }
+ */
+
+@use 'sass:color';
+@use 'variables' as *;
+
+/// Generates a styled button with the given background color.
+/// @param {Color} $bg - Background color
+/// @param {Color} $color [$white] - Text color
+@mixin button($bg, $color: $white) {
+  display: inline-flex;
+  align-items: center;
+  padding: $space-sm $space-lg;
+  background-color: $bg;
+  color: $color;
+  border: none;
+  border-radius: $radius-md;
+  font-weight: 600;
+  font-size: $font-size-sm;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color $transition-fast, transform $transition-fast;
+
+  &:hover {
+    background-color: color.adjust($bg, $lightness: -10%);
+    color: $color;
+    transform: translateY(-1px);
+  }
+
+  &:active {
+    transform: translateY(0);
+  }
+}
+
+/// Card container mixin — shared styles for card-like components.
+/// @param {Number} $padding [$space-lg] - Inner padding
+@mixin card($padding: $space-lg) {
+  padding: $padding;
+  border: 1px solid $border;
+  border-radius: $radius-lg;
+  background: $white;
+  box-shadow: $shadow-md;
+  transition: box-shadow $transition-fast, transform $transition-fast;
+
+  &:hover {
+    box-shadow: $shadow-lg;
+    transform: translateY(-2px);
+  }
+}
+
+/// Visually hide an element while keeping it accessible to screen readers.
+@mixin visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/// Responsive breakpoint mixin.
+/// @param {String} $breakpoint - One of: sm, md, lg, xl
+@mixin breakpoint($breakpoint) {
+  @if $breakpoint == sm {
+    @media (min-width: 576px) { @content; }
+  } @else if $breakpoint == md {
+    @media (min-width: 768px) { @content; }
+  } @else if $breakpoint == lg {
+    @media (min-width: 992px) { @content; }
+  } @else if $breakpoint == xl {
+    @media (min-width: 1200px) { @content; }
+  }
+}

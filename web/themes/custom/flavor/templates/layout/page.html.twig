@@ -1,0 +1,215 @@
+{#
+/**
+ * @file
+ * Flavor's theme implementation for the page template.
+ *
+ * PAGE TEMPLATE:
+ * ──────────────
+ * This is the highest-level template that controls the overall page structure.
+ * It wraps everything between the <body> tags (except html.html.twig which
+ * handles <html> and <head>).
+ *
+ * TEMPLATE SUGGESTION HIERARCHY:
+ *   page--node--EVENT-ID.html.twig   ← e.g. page--node--1.html.twig
+ *   page--node--TYPE.html.twig       ← e.g. page--node--event.html.twig
+ *   page--node.html.twig             ← All node pages
+ *   page--front.html.twig            ← The homepage only
+ *   page--user.html.twig             ← User profile pages
+ *   page--404.html.twig              ← Not found page
+ *   page--403.html.twig              ← Access denied page
+ *   page.html.twig                   ← This file (base for all pages)
+ *
+ * AVAILABLE VARIABLES:
+ * ────────────────────
+ * page: A render array containing all regions of the page.
+ *   Each region is accessible as page.REGION_NAME.
+ *   Regions are defined in flavor.info.yml.
+ *
+ *   Our regions:
+ *   - page.header:          Site header (logo, site name)
+ *   - page.primary_menu:    Main navigation
+ *   - page.secondary_menu:  Secondary navigation
+ *   - page.hero:            Full-width hero area
+ *   - page.highlighted:     Highlighted messages area
+ *   - page.breadcrumb:      Breadcrumb navigation
+ *   - page.social:          Social media bar
+ *   - page.content_above:   Content above main content
+ *   - page.content:         Main page content (nodes, views, forms)
+ *   - page.sidebar:         Sidebar content (blocks)
+ *   - page.content_below:   Content below main content
+ *   - page.footer_top:      Upper footer
+ *   - page.footer_bottom:   Lower footer (copyright, etc.)
+ *
+ * Other variables:
+ * - logged_in:     TRUE if the user is authenticated
+ * - is_admin:      TRUE if the user has admin role
+ * - is_front:      TRUE if this is the homepage
+ * - directory:     Theme directory path (for linking to assets)
+ * - current_year:  Custom variable added in flavor_preprocess_page()
+ *
+ * HOW PAGE REGIONS WORK:
+ * ┌──────────────────────────────────────────────┐
+ * │  page.header                                  │
+ * ├──────────────────────────────────────────────┤
+ * │  page.primary_menu                            │
+ * ├──────────────────────────────────────────────┤
+ * │  page.hero (full width)                       │
+ * ├──────────────────────────────────────────────┤
+ * │  page.highlighted                             │
+ * ├──────────────────────────────────────────────┤
+ * │  page.breadcrumb                              │
+ * ├──────────────────────┬───────────────────────┤
+ * │  page.content_above  │                       │
+ * ├──────────────────────┤  page.sidebar         │
+ * │  page.content        │                       │
+ * ├──────────────────────┤                       │
+ * │  page.content_below  │                       │
+ * ├──────────────────────┴───────────────────────┤
+ * │  page.footer_top                              │
+ * ├──────────────────────────────────────────────┤
+ * │  page.footer_bottom                           │
+ * └──────────────────────────────────────────────┘
+ *
+ * CONDITIONAL RENDERING:
+ * Regions are only rendered if they have content. This prevents
+ * empty <div> wrappers from appearing in the HTML.
+ * Use {% if page.sidebar %} to check before rendering.
+ *
+ * LAYOUT STRATEGY:
+ * The main content area uses a CSS grid. When the sidebar has
+ * content, it becomes a 2-column layout. When empty, content
+ * takes the full width.
+ */
+#}
+
+<div class="layout-container">
+
+  {# ── Header ── #}
+  {% if page.header %}
+    <header class="site-header" role="banner">
+      <div class="site-header__inner layout-container__inner">
+        {{ page.header }}
+      </div>
+    </header>
+  {% endif %}
+
+  {# ── Navigation ── #}
+  {% if page.primary_menu %}
+    <nav class="site-nav" role="navigation" aria-label="{{ 'Main navigation'|t }}">
+      {{ page.primary_menu }}
+    </nav>
+  {% endif %}
+
+  {# ── Hero (full-width, shown only if region has content) ── #}
+  {#
+    The hero region is great for:
+    - Landing page banners
+    - Promotional content
+    - Full-width images
+    It renders outside the content container for full-width styling.
+  #}
+  {% if page.hero %}
+    <div class="page__hero">
+      {{ page.hero }}
+    </div>
+  {% endif %}
+
+  {# ── Highlighted (system messages, status) ── #}
+  {% if page.highlighted %}
+    <div class="page__highlighted">
+      <div class="layout-container__inner">
+        {{ page.highlighted }}
+      </div>
+    </div>
+  {% endif %}
+
+  {# ── Breadcrumb ── #}
+  {% if page.breadcrumb %}
+    <div class="page__breadcrumb">
+      <div class="layout-container__inner">
+        {{ page.breadcrumb }}
+      </div>
+    </div>
+  {% endif %}
+
+  {# ── Main Content Area ── #}
+  {#
+    The main area uses a conditional layout:
+    - If sidebar has blocks → 2-column grid (content + sidebar)
+    - If no sidebar → single column, full width
+  #}
+  <main role="main" class="page__main">
+    <a id="main-content" tabindex="-1"></a> {# Skip navigation target #}
+
+    <div class="layout-container__inner">
+
+      {# Content above (e.g., tabs, contextual info) #}
+      {% if page.content_above %}
+        <div class="page__content-above">
+          {{ page.content_above }}
+        </div>
+      {% endif %}
+
+      {#
+        The layout-content wrapper creates the 2-column grid.
+        The modifier class '--with-sidebar' enables the grid layout.
+      #}
+      <div class="layout-content{{ page.sidebar ? ' layout-content--with-sidebar' : '' }}">
+
+        {# Primary content (nodes, views, forms, etc.) #}
+        <div class="page__content">
+          {{ page.content }}
+        </div>
+
+        {# Sidebar (blocks placed in Structure → Block layout) #}
+        {% if page.sidebar %}
+          <aside class="layout-sidebar-first" role="complementary">
+            {{ page.sidebar }}
+          </aside>
+        {% endif %}
+
+      </div>
+
+      {# Content below (e.g., related content, comments) #}
+      {% if page.content_below %}
+        <div class="page__content-below">
+          {{ page.content_below }}
+        </div>
+      {% endif %}
+
+    </div>
+  </main>
+
+  {# ── Footer ── #}
+  {% if page.footer_top or page.footer_bottom %}
+    <footer class="site-footer" role="contentinfo">
+      <div class="layout-container__inner">
+
+        {% if page.footer_top %}
+          <div class="site-footer__top">
+            {{ page.footer_top }}
+          </div>
+        {% endif %}
+
+        {% if page.footer_bottom %}
+          <div class="site-footer__bottom">
+            {{ page.footer_bottom }}
+            {#
+              current_year is a custom variable added in
+              flavor_preprocess_page() in flavor.theme.
+              It demonstrates how preprocess functions inject
+              data into templates.
+            #}
+            {% if current_year %}
+              <p class="site-footer__copyright">
+                &copy; {{ current_year }} {{ 'Event Management Site'|t }}
+              </p>
+            {% endif %}
+          </div>
+        {% endif %}
+
+      </div>
+    </footer>
+  {% endif %}
+
+</div> {# /.layout-container #}

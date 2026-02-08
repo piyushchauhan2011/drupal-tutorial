@@ -51,6 +51,9 @@
 /.ddev/.webimageBuild/
 /.ddev/.dbimageBuild/
 
+# Node.js / pnpm (theme build tooling)
+node_modules/
+
 # IDE files
 /.idea/
 /.vscode/

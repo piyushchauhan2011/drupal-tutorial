@@ -1,0 +1,151 @@
+/**
+ * @file
+ * Event card component styles.
+ *
+ * SCSS COMPONENT PATTERN:
+ * ───────────────────────
+ * Each component gets its own partial file. This file is compiled as a
+ * separate CSS entry point (event-card.css) so it can be loaded
+ * conditionally via Drupal's library system.
+ *
+ * The event-card library is attached only in node--event--full.html.twig,
+ * so these styles only load on event detail pages — not everywhere.
+ */
+
+@use '../variables' as *;
+@use '../mixins' as *;
+
+.event-card {
+  @include card;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: $space-md;
+
+  // Hide all field labels inside the card — we handle layout ourselves
+  .field__label,
+  .field > .field__label {
+    display: none !important;
+  }
+
+  // Remove the inline-label layout
+  .field--label-inline {
+    display: block;
+
+    .field__label {
+      display: none !important;
+    }
+  }
+
+  // Normalize field item display
+  .field__item {
+    display: inline;
+  }
+}
+
+// ── Header ──
+.event-card__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: $space-md;
+}
+
+.event-card__title {
+  font-size: $font-size-2xl;
+  margin: 0;
+  line-height: $line-height-tight;
+
+  a {
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+}
+
+// ── Badges ──
+.event-card__badge {
+  display: inline-flex;
+  align-items: center;
+  padding: $space-xs $space-md;
+  border-radius: $radius-full;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+
+  &--featured {
+    background-color: $accent;
+    color: $white;
+  }
+
+  &--category {
+    background-color: $primary-light;
+    color: $primary-dark;
+  }
+}
+
+// ── Meta row ──
+.event-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  align-items: center;
+  color: $text-light;
+  font-size: 0.9rem;
+}
+
+.event-card__meta-item {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+
+  &--date::before {
+    content: "\1F4C5";
+    margin-right: $space-xs;
+  }
+
+  &--location::before {
+    content: "\1F4CD";
+    margin-right: $space-xs;
+  }
+}
+
+// ── Body ──
+.event-card__body {
+  line-height: $line-height-base;
+  color: $text;
+}
+
+// ── Footer ──
+.event-card__footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: $space-md;
+  border-top: 1px solid $border;
+  gap: $space-md;
+}
+
+.event-card__registration a {
+  @include button($primary);
+}
+
+.event-card__attendees {
+  font-size: $font-size-sm;
+  color: $text-light;
+
+  &::before {
+    content: "\1F465 Max attendees: ";
+  }
+}
+
+// ── Submitted info ──
+.event-card .node__meta {
+  font-size: 0.8rem;
+  color: $text-muted;
+  padding-top: $space-md;
+  border-top: 1px solid $border;
+}

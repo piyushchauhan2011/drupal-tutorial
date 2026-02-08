@@ -1,0 +1,98 @@
+{#
+/**
+ * @file
+ * Flavor's theme implementation for a generic block.
+ *
+ * BLOCK TEMPLATE:
+ * ───────────────
+ * This template controls how ALL blocks render in the Flavor theme.
+ * Blocks are placed in regions via Structure → Block layout.
+ *
+ * TEMPLATE SUGGESTION HIERARCHY (most specific → least specific):
+ *   block--BLOCK-ID.html.twig           ← e.g. block--flavor-event-stats.html.twig
+ *   block--PROVIDER.html.twig           ← e.g. block--event-registration.html.twig
+ *   block--PLUGIN-ID.html.twig          ← e.g. block--system-branding-block.html.twig
+ *   block--REGION.html.twig             ← e.g. block--sidebar.html.twig
+ *   block.html.twig                     ← This file (base template for all blocks)
+ *
+ * FINDING SUGGESTIONS:
+ * Enable Twig debug (already on), then view source — Drupal prints:
+ *   <!-- THEME DEBUG -->
+ *   <!-- FILE NAME SUGGESTIONS:
+ *        * block--my-block.html.twig
+ *        * block--system.html.twig
+ *        * block.html.twig  ← this one
+ *        -->
+ *
+ * AVAILABLE VARIABLES:
+ * ────────────────────
+ * - plugin_id:         The machine name of the block plugin
+ *                      e.g. 'event_registration_stats', 'system_menu_block:main'
+ *
+ * - label:             The block's title (set in Block layout config)
+ *                      Render with {{ label }} — may be empty if hidden
+ *
+ * - content:           The block's main content (render array)
+ *                      This is the output of the block plugin's build() method
+ *
+ * - title_prefix:      Additional output before the title (e.g. contextual links)
+ *                      Always render this even if you don't render label
+ *
+ * - title_suffix:      Additional output after the title
+ *
+ * - configuration:     Block configuration array (settings from blockForm)
+ *                      e.g. configuration.label, configuration.provider
+ *
+ * - attributes:        HTML attributes for the outer <div>
+ *                      Includes classes like 'block', 'block-MODULE', etc.
+ *
+ * - title_attributes:  HTML attributes for the title element
+ *
+ * - content_attributes: HTML attributes for the content wrapper
+ *
+ * - in_preview:        TRUE if being rendered in Block layout preview
+ *
+ * HOW ATTRIBUTES WORK:
+ * Drupal's Attribute object auto-generates HTML attributes. You can:
+ *   {{ attributes }}                          → outputs all attributes
+ *   {{ attributes.addClass('my-class') }}     → adds a class
+ *   {{ attributes.setAttribute('id', 'x') }} → sets an attribute
+ *   {{ attributes.removeAttribute('role') }}  → removes an attribute
+ */
+#}
+
+{%
+  set classes = [
+    'block',
+    'block--' ~ configuration.provider|clean_class,
+    'block--' ~ plugin_id|clean_class,
+  ]
+%}
+
+<div{{ attributes.addClass(classes) }}>
+
+  {# ── Block Title ── #}
+  {#
+    title_prefix/suffix may contain contextual links or other system output.
+    Always render them, even if you choose not to render the label.
+  #}
+  {{ title_prefix }}
+
+  {% if label %}
+    <h2{{ title_attributes.addClass('block__title') }}>{{ label }}</h2>
+  {% endif %}
+
+  {{ title_suffix }}
+
+  {# ── Block Content ── #}
+  {#
+    content_attributes is an Attribute object for the inner wrapper.
+    The actual content comes from the block plugin's build() method.
+  #}
+  {% block content %}
+    <div{{ content_attributes.addClass('block__content') }}>
+      {{ content }}
+    </div>
+  {% endblock %}
+
+</div>

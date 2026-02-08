@@ -1,10 +1,23 @@
+# Libraries for the Flavor theme.
+#
+# BUILD PIPELINE:
+#   Source:   src/scss/*.scss  → Compiled to:  css/*.css      (by Sass)
+#   Source:   src/ts/*.ts      → Compiled to:  js/flavor.js   (by esbuild)
+#
+#   pnpm run build       → One-time build
+#   pnpm run dev         → Watch mode (auto-rebuild on save)
+#   pnpm run typecheck   → TypeScript type checking
+#
+# Drupal loads these compiled files. Never edit css/ or js/ directly —
+# edit the src/ files and rebuild.
+
 global-styling:
   version: 1.0
   css:
     theme:
-      css/style.css: {}
+      css/style.css: { minified: true }
   js:
-    js/flavor.js: {}
+    js/flavor.js: { minified: true }
   dependencies:
     - core/drupal
 
@@ -12,4 +25,4 @@ event-card:
   version: 1.0
   css:
     component:
-      css/components/event-card.css: {}
+      css/components/event-card.css: { minified: true }

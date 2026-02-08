@@ -1,0 +1,210 @@
+/**
+ * @file
+ * Main stylesheet for the Flavor theme.
+ *
+ * SCSS FILE ORGANIZATION:
+ * ───────────────────────
+ * src/scss/
+ *   _variables.scss     ← Design tokens (colors, spacing, etc.)
+ *   _mixins.scss        ← Reusable style patterns
+ *   style.scss          ← Main entry point (this file) → compiles to css/style.css
+ *   components/
+ *     _event-card.scss  ← Component-specific styles
+ *
+ * NAMING CONVENTION:
+ * - Files starting with _ (underscore) are "partials" — they don't compile
+ *   on their own, they must be @use'd by another file.
+ * - Files WITHOUT _ are "entry points" — Sass compiles them to CSS.
+ *
+ * BUILD:
+ *   pnpm run build:scss   → Compiles all entry points to css/
+ *   pnpm run watch:scss   → Watches for changes and recompiles
+ */
+
+@use 'variables' as *;
+@use 'mixins' as *;
+
+/* ============================================================
+   CSS Custom Properties
+   Expose SCSS variables as CSS custom properties so they're
+   available to both compiled CSS and runtime JavaScript.
+   ============================================================ */
+:root {
+  --flavor-primary: #{$primary};
+  --flavor-primary-dark: #{$primary-dark};
+  --flavor-primary-light: #{$primary-light};
+  --flavor-accent: #{$accent};
+  --flavor-accent-dark: #{$accent-dark};
+  --flavor-text: #{$text};
+  --flavor-text-light: #{$text-light};
+  --flavor-bg: #{$bg};
+  --flavor-white: #{$white};
+  --flavor-border: #{$border};
+  --flavor-success: #{$success};
+  --flavor-danger: #{$danger};
+}
+
+/* ============================================================
+   Typography
+   ============================================================ */
+body {
+  color: $text;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  color: $text;
+}
+
+a {
+  color: $primary;
+
+  &:hover {
+    color: $primary-dark;
+  }
+}
+
+/* ============================================================
+   Site Header
+   ============================================================ */
+.site-header {
+  border-bottom: 3px solid $primary;
+}
+
+/* ============================================================
+   Content — Event nodes
+   ============================================================ */
+.node--type-event {
+  .node__content {
+    padding: $space-lg 0;
+  }
+
+  .field--name-field-event-date {
+    font-size: $font-size-lg;
+    color: $primary;
+    font-weight: 600;
+  }
+
+  .field--name-field-location {
+    color: $text-light;
+    font-style: italic;
+  }
+
+  .field--name-field-featured {
+    display: inline-block;
+    padding: $space-xs $space-md;
+    background-color: $accent;
+    color: $white;
+    border-radius: $radius-sm;
+    font-size: $font-size-sm;
+    font-weight: 600;
+  }
+}
+
+/* ============================================================
+   Views Table — Upcoming Events
+   ============================================================ */
+.view-upcoming-events {
+  .views-table {
+    border-collapse: separate;
+    border-spacing: 0;
+    width: 100%;
+
+    thead th {
+      background-color: $primary;
+      color: $white;
+      padding: $space-md;
+      text-align: left;
+      font-weight: 600;
+    }
+
+    tbody {
+      tr:nth-child(even) {
+        background-color: $primary-light;
+      }
+
+      td {
+        padding: $space-md;
+        border-bottom: 1px solid $border;
+      }
+    }
+  }
+}
+
+/* ============================================================
+   Sidebar Blocks
+   ============================================================ */
+.layout-sidebar-first .block {
+  @include card($space-lg);
+  margin-bottom: $space-lg;
+
+  h2 {
+    font-size: $font-size-xl;
+    border-bottom: 2px solid $primary;
+    padding-bottom: $space-sm;
+    margin-bottom: $space-md;
+  }
+}
+
+/* ============================================================
+   Footer
+   ============================================================ */
+.site-footer {
+  border-top: 3px solid $primary;
+}
+
+/* ============================================================
+   Page Template Enhancements
+   ============================================================ */
+.page__content {
+  min-height: 50vh;
+}
+
+.page__hero {
+  background: linear-gradient(135deg, $primary 0%, $primary-dark 100%);
+  color: $white;
+  padding: $space-2xl $space-lg;
+  border-radius: 0 0 $radius-lg $radius-lg;
+
+  h1 {
+    color: $white;
+    margin-bottom: $space-sm;
+  }
+
+  p {
+    color: rgba($white, 0.9);
+    font-size: $font-size-lg;
+  }
+}
+
+/* ============================================================
+   Block Template Enhancements
+   ============================================================ */
+.block--custom {
+  @include card;
+
+  &__title {
+    font-size: $font-size-xl;
+    color: $text;
+    border-bottom: 2px solid $primary;
+    padding-bottom: $space-sm;
+    margin-bottom: $space-md;
+  }
+
+  &__content {
+    line-height: $line-height-base;
+  }
+}
+
+/* ============================================================
+   Utility: Animated entrance (used by TypeScript)
+   ============================================================ */
+.flavor-animate-in {
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity $transition-base, transform $transition-base;
+
+  &.flavor-animate-in--visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

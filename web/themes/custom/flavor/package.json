@@ -1,0 +1,29 @@
+{
+  "name": "flavor",
+  "version": "1.0.0",
+  "description": "Flavor Drupal sub-theme — build tooling for SCSS and TypeScript",
+  "private": true,
+  "scripts": {
+    "build:scss": "sass src/scss:css --style=compressed --source-map --no-error-css",
+    "build:ts": "esbuild src/ts/flavor.ts --bundle --outfile=js/flavor.js --format=iife --global-name=FlavorTheme --sourcemap --target=es2020",
+    "build": "pnpm run build:scss && pnpm run build:ts",
+    "watch:scss": "sass src/scss:css --watch --style=compressed --source-map",
+    "watch:ts": "esbuild src/ts/flavor.ts --bundle --outfile=js/flavor.js --format=iife --global-name=FlavorTheme --sourcemap --target=es2020 --watch",
+    "dev": "pnpm run watch:scss & pnpm run watch:ts",
+    "typecheck": "tsc --noEmit",
+    "clean": "rm -rf css/style.css css/style.css.map css/components/event-card.css css/components/event-card.css.map js/flavor.js js/flavor.js.map"
+  },
+  "keywords": ["drupal", "theme"],
+  "author": "",
+  "license": "GPL-2.0-or-later",
+  "packageManager": "pnpm@9.11.0+sha512.0a203ffaed5a3f63242cd064c8fb5892366c103e328079318f78062f24ea8c9d50bc6a47aa3567cabefd824d170e78fa2745ed1f16b132e16436146b7688f19b",
+  "devDependencies": {
+    "@types/lodash": "^4.17.23",
+    "esbuild": "^0.27.3",
+    "sass": "^1.97.3",
+    "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "lodash": "^4.17.23"
+  }
+}
