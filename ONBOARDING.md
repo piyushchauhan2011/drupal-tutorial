@@ -422,8 +422,28 @@ ddev drush sql:query "SELECT * FROM event_registration LIMIT 5"
 
 ---
 
+## CI/CD & Releases
+
+This project uses **GitHub Actions** for CI and **trunk-based development** for releases.
+
+- **PRs to main** → CI runs automatically (theme build, PHP tests, config validation)
+- **To release** → create a `release/X.Y.Z` branch and push it
+
+```bash
+# Example: release version 1.2.0
+git checkout main && git pull
+git checkout -b release/1.2.0
+git push -u origin release/1.2.0
+# → GitHub Actions builds artifact + creates release automatically
+```
+
+See **[RELEASE_PROCESS.md](RELEASE_PROCESS.md)** for the full guide.
+
+---
+
 ## Further Reading
 
+- **[RELEASE_PROCESS.md](RELEASE_PROCESS.md)** — CI/CD pipeline, trunk-based development, release workflow
 - **[LEARNING_GUIDE.md](LEARNING_GUIDE.md)** — 2700-line guide covering all 8 learning phases
 - **[tests/TESTING.md](web/modules/custom/event_registration/tests/TESTING.md)** — PHPUnit testing guide
 - **[Drupal API](https://api.drupal.org)** — Official API reference

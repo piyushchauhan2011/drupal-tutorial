@@ -1,0 +1,200 @@
+##
+# Release Pipeline — Triggered when a release/* branch is pushed
+#
+# TRUNK-BASED DEVELOPMENT FLOW:
+#   1. Developer creates branch: release/1.2.0
+#   2. This workflow runs automatically
+#   3. Builds the full deployable artifact (PHP + compiled theme assets)
+#   4. Creates a GitHub Release with semantic version tag
+#   5. Attaches the artifact as a downloadable .tar.gz
+#   6. Auto-generates release notes from commits since last release
+#
+# The artifact contains everything needed to deploy:
+#   - Drupal core + contrib (from composer install --no-dev)
+#   - Custom module + custom theme with compiled CSS/JS
+#   - Exported config
+#   - No dev dependencies, no source SCSS/TS, no node_modules
+##
+
+name: Release
+
+on:
+  push:
+    branches:
+      - 'release/**'
+
+env:
+  PHP_VERSION: "8.3"
+  NODE_VERSION: "20"
+  PNPM_VERSION: "9"
+
+jobs:
+  release:
+    name: Build & Release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write  # Required to create releases and tags
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # Full history for release notes generation
+
+      # ── Extract version from branch name ──
+      - name: Extract version
+        id: version
+        run: |
+          BRANCH="${GITHUB_REF#refs/heads/}"
+          VERSION="${BRANCH#release/}"
+
+          # Validate semantic version format
+          if ! echo "$VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?$'; then
+            echo "❌ Invalid version: $VERSION"
+            echo "   Branch must be: release/X.Y.Z or release/X.Y.Z-beta.1"
+            exit 1
+          fi
+
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "tag=v$VERSION" >> $GITHUB_OUTPUT
+          echo "📦 Building release v$VERSION"
+
+      # ── Check tag doesn't already exist ──
+      - name: Check tag is new
+        run: |
+          if git rev-parse "${{ steps.version.outputs.tag }}" >/dev/null 2>&1; then
+            echo "❌ Tag ${{ steps.version.outputs.tag }} already exists!"
+            exit 1
+          fi
+
+      # ── PHP dependencies (production only) ──
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          tools: composer:v2
+
+      - name: Install production PHP dependencies
+        run: composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
+
+      # ── Theme build ──
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+          cache-dependency-path: web/themes/custom/flavor/pnpm-lock.yaml
+
+      - name: Install theme dependencies
+        working-directory: web/themes/custom/flavor
+        run: pnpm install --frozen-lockfile
+
+      - name: Build theme assets
+        working-directory: web/themes/custom/flavor
+        run: pnpm run build
+
+      # ── Run tests before releasing ──
+      - name: Install dev dependencies for tests
+        run: composer install --no-interaction --prefer-dist
+
+      - name: Run Unit tests
+        run: |
+          vendor/bin/phpunit \
+            -c web/core/phpunit.xml.dist \
+            web/modules/custom/event_registration/tests/src/Unit/
+
+      - name: Reinstall production dependencies
+        run: composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
+
+      # ── Build deployable artifact ──
+      - name: Build artifact
+        run: |
+          VERSION="${{ steps.version.outputs.version }}"
+          ARTIFACT_NAME="drupal-tutorial-${VERSION}"
+
+          mkdir -p dist
+
+          # Create the deployable archive
+          tar -czf "dist/${ARTIFACT_NAME}.tar.gz" \
+            --exclude='.git' \
+            --exclude='.github' \
+            --exclude='node_modules' \
+            --exclude='src/scss' \
+            --exclude='src/ts' \
+            --exclude='*.map' \
+            --exclude='.ddev' \
+            --exclude='ONBOARDING.md' \
+            --exclude='LEARNING_GUIDE.md' \
+            --exclude='tsconfig.json' \
+            --exclude='web/themes/custom/flavor/package.json' \
+            --exclude='web/themes/custom/flavor/pnpm-lock.yaml' \
+            --exclude='web/modules/custom/*/tests' \
+            web/ \
+            vendor/ \
+            config/ \
+            composer.json \
+            composer.lock
+
+          ls -lh "dist/${ARTIFACT_NAME}.tar.gz"
+          echo "📦 Artifact: dist/${ARTIFACT_NAME}.tar.gz"
+
+      # ── Generate release notes ──
+      - name: Generate release notes
+        id: notes
+        run: |
+          # Find the previous tag
+          PREV_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "")
+          VERSION="${{ steps.version.outputs.version }}"
+
+          {
+            echo "notes<<RELEASE_NOTES_EOF"
+            echo "## What's in this release"
+            echo ""
+
+            if [ -n "$PREV_TAG" ]; then
+              echo "### Changes since ${PREV_TAG}"
+              echo ""
+              git log "${PREV_TAG}..HEAD" --pretty=format:"- %s (%h)" --no-merges
+            else
+              echo "### All changes"
+              echo ""
+              git log --pretty=format:"- %s (%h)" --no-merges -20
+            fi
+
+            echo ""
+            echo ""
+            echo "### Deployment"
+            echo ""
+            echo '```bash'
+            echo "# Download and extract"
+            echo "tar -xzf drupal-tutorial-${VERSION}.tar.gz"
+            echo ""
+            echo "# Run database updates + import config + clear cache"
+            echo "drush deploy"
+            echo '```'
+            echo ""
+            echo "### Artifact contents"
+            echo "- Drupal core + contrib modules (production dependencies only)"
+            echo "- Custom module: \`event_registration\`"
+            echo "- Custom theme: \`flavor\` (compiled CSS/JS included)"
+            echo "- Exported configuration (\`config/sync/\`)"
+            echo ""
+            echo "RELEASE_NOTES_EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      # ── Create GitHub Release ──
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: ${{ steps.version.outputs.tag }}
+          body: ${{ steps.notes.outputs.notes }}
+          draft: false
+          prerelease: ${{ contains(steps.version.outputs.version, '-') }}
+          files: dist/drupal-tutorial-${{ steps.version.outputs.version }}.tar.gz
+          generate_release_notes: false

@@ -242,6 +242,36 @@ ddev drush generate              # Code scaffolding
 
 ---
 
+## CI/CD
+
+### Pull Requests
+
+Every PR to `main` runs three checks automatically:
+
+| Check | What It Does |
+|-------|-------------|
+| **Theme Build** | pnpm install → SCSS compile → TypeScript compile → type check |
+| **PHP Tests** | Unit + Kernel tests with MariaDB |
+| **Config Validation** | YAML syntax + merge conflict detection |
+
+### Creating a Release
+
+```bash
+git checkout main && git pull
+git checkout -b release/1.2.0
+git push -u origin release/1.2.0
+# → GitHub Actions builds artifact + creates release automatically
+```
+
+This creates a GitHub Release with:
+- **Semantic version tag** (v1.2.0)
+- **Deployable artifact** (.tar.gz with compiled assets, no dev deps)
+- **Auto-generated release notes** from git commits
+
+See [`RELEASE_PROCESS.md`](RELEASE_PROCESS.md) for the full trunk-based development guide.
+
+---
+
 ## Learning Guide
 
 This project includes a comprehensive **2700-line learning guide** covering 8 phases:

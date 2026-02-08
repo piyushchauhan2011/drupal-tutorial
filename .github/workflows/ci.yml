@@ -1,0 +1,182 @@
+##
+# CI Pipeline — Runs on every Pull Request to main
+#
+# This workflow validates code quality before merging:
+#   1. PHP: Composer install + PHPUnit tests
+#   2. Theme: pnpm install + SCSS/TS build + TypeScript type checking
+#   3. Drupal: Config validation
+#
+# Trunk-Based Development:
+#   - All feature work happens on short-lived branches off main
+#   - PRs must pass this CI before merging to main
+#   - main is always deployable
+##
+
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PHP_VERSION: "8.3"
+  NODE_VERSION: "20"
+  PNPM_VERSION: "9"
+
+jobs:
+  # ────────────────────────────────────────────────────────
+  # Job 1: Theme Build (SCSS + TypeScript)
+  # ────────────────────────────────────────────────────────
+  theme-build:
+    name: Theme Build & Typecheck
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web/themes/custom/flavor
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+          cache-dependency-path: web/themes/custom/flavor/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build SCSS
+        run: pnpm run build:scss
+
+      - name: Build TypeScript
+        run: pnpm run build:ts
+
+      - name: TypeScript type check
+        run: pnpm run typecheck
+
+      - name: Verify compiled output exists
+        run: |
+          test -f css/style.css || (echo "❌ css/style.css not found" && exit 1)
+          test -f css/components/event-card.css || (echo "❌ css/components/event-card.css not found" && exit 1)
+          test -f js/flavor.js || (echo "❌ js/flavor.js not found" && exit 1)
+          echo "✅ All compiled assets verified"
+
+      # Upload compiled assets for the release job to use
+      - name: Upload theme artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: theme-compiled
+          path: |
+            web/themes/custom/flavor/css/
+            web/themes/custom/flavor/js/
+          retention-days: 5
+
+  # ────────────────────────────────────────────────────────
+  # Job 2: PHP Tests (Unit + Kernel)
+  # ────────────────────────────────────────────────────────
+  php-tests:
+    name: PHP Tests
+    runs-on: ubuntu-latest
+
+    services:
+      mysql:
+        image: mariadb:11
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: drupal
+          MYSQL_USER: drupal
+          MYSQL_PASSWORD: drupal
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mariadb-admin ping -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: dom, curl, libxml, mbstring, zip, pdo, pdo_mysql, gd
+          tools: composer:v2
+          coverage: none
+
+      - name: Get Composer cache directory
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> $GITHUB_OUTPUT
+
+      - name: Cache Composer dependencies
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-
+
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Run Unit tests
+        run: |
+          vendor/bin/phpunit \
+            -c web/core/phpunit.xml.dist \
+            web/modules/custom/event_registration/tests/src/Unit/
+
+      - name: Run Kernel tests
+        env:
+          SIMPLETEST_DB: mysql://drupal:drupal@127.0.0.1:3306/drupal
+        run: |
+          vendor/bin/phpunit \
+            -c web/core/phpunit.xml.dist \
+            web/modules/custom/event_registration/tests/src/Kernel/
+
+  # ────────────────────────────────────────────────────────
+  # Job 3: Validate Drupal config exports
+  # ────────────────────────────────────────────────────────
+  config-check:
+    name: Config Validation
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Validate config YAML syntax
+        run: |
+          echo "Checking YAML syntax in config/sync/..."
+          error=0
+          for f in config/sync/*.yml; do
+            python3 -c "import yaml; yaml.safe_load(open('$f'))" 2>/dev/null || {
+              echo "❌ Invalid YAML: $f"
+              error=1
+            }
+          done
+          [ $error -eq 0 ] && echo "✅ All config YAML files are valid"
+          exit $error
+
+      - name: Check no config drift markers
+        run: |
+          # Ensure no merge conflict markers in config
+          if grep -rn "^<<<<<<\|^======\|^>>>>>>" config/sync/; then
+            echo "❌ Merge conflict markers found in config!"
+            exit 1
+          fi
+          echo "✅ No conflict markers in config"
