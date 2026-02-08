@@ -1028,6 +1028,36 @@ ddev drush cr
 ddev drush config:get system.theme
 ```
 
+### 4.8 Build Pipeline (SCSS + TypeScript)
+
+The Flavor theme uses a modern frontend build pipeline:
+
+```
+src/scss/*.scss  ──→  Sass  ──→  css/*.css        (compressed + source maps)
+src/ts/*.ts      ──→  esbuild ──→  js/flavor.js   (bundled with lodash)
+```
+
+**Setup & commands** (run from `web/themes/custom/flavor/`):
+
+```bash
+pnpm install          # Install dependencies (first time)
+pnpm run build        # One-time compile
+pnpm run dev          # Watch mode (auto-rebuild on save)
+pnpm run typecheck    # TypeScript strict type checking
+```
+
+**Key source files:**
+
+| File | Purpose |
+|------|---------|
+| `src/scss/_variables.scss` | Design tokens (colors, spacing, typography) |
+| `src/scss/_mixins.scss` | Reusable patterns: `@include button()`, `@include card()`, `@include breakpoint()` |
+| `src/scss/style.scss` | Main stylesheet entry point |
+| `src/ts/types.ts` | TypeScript declarations for Drupal globals |
+| `src/ts/flavor.ts` | Drupal behaviors using lodash (`debounce`, `throttle`, `uniqueId`, `escape`) |
+
+**Important:** `css/` and `js/` are gitignored — always edit `src/` files and rebuild.
+
 ---
 
 ## Phase 5: Drush & CLI Tools

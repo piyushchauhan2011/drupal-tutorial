@@ -33,11 +33,26 @@ curl -fsSL https://ddev.com/install.sh | bash
 1. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) (enable WSL2 backend)
 2. Install DDEV: `choco install ddev` or see [DDEV docs](https://ddev.readthedocs.io/en/stable/users/install/ddev-installation/)
 
+### Node.js & pnpm (for theme build pipeline)
+
+```bash
+# macOS
+brew install node
+npm install -g pnpm
+
+# Or use fnm (Fast Node Manager)
+curl -fsSL https://fnm.vercel.app/install | bash
+fnm install 20
+npm install -g pnpm
+```
+
 ### Verify
 
 ```bash
 docker --version     # Should show Docker 20+
 ddev --version       # Should show DDEV 1.23+
+node --version       # Should show v18+ or v20+
+pnpm --version       # Should show 9+
 ```
 
 ---
@@ -60,10 +75,32 @@ DDEV will:
 ## Step 3: Install Dependencies
 
 ```bash
+# PHP dependencies (Drupal core, contrib modules, Drush, PHPUnit)
 ddev composer install
+
+# Theme frontend dependencies (Sass, TypeScript, lodash, esbuild)
+cd web/themes/custom/flavor
+pnpm install
+cd ../../../..
 ```
 
-This installs Drupal core, contrib modules, Drush, and PHPUnit into `vendor/`.
+---
+
+## Step 3b: Build Theme Assets
+
+CSS and JS files are **not committed to Git** — they are compiled from SCSS and TypeScript sources. You must build them:
+
+```bash
+cd web/themes/custom/flavor
+pnpm run build
+cd ../../../..
+```
+
+This compiles:
+- `src/scss/*.scss` → `css/*.css` (via Sass)
+- `src/ts/*.ts` → `js/flavor.js` (via esbuild, bundles lodash)
+
+> **Without this step, the site will have no styles or JavaScript.**
 
 ---
 
@@ -176,9 +213,30 @@ git add -A && git commit -m "What you changed"
 
 ```bash
 git pull
-ddev composer install    # In case dependencies changed
-ddev drush deploy        # updatedb + config:import + cache:rebuild
+ddev composer install                          # PHP dependencies
+cd web/themes/custom/flavor && pnpm install && pnpm run build && cd ../../../..  # Theme assets
+ddev drush deploy                              # updatedb + config:import + cache:rebuild
 ```
+
+### Theme Development (live reload)
+
+```bash
+cd web/themes/custom/flavor
+pnpm run dev             # Watches SCSS + TS files, rebuilds on save
+# In a separate terminal:
+ddev drush cr            # Clear Drupal cache once to pick up changes
+```
+
+**Available scripts** (in `web/themes/custom/flavor/`):
+
+| Command | What It Does |
+|---------|-------------|
+| `pnpm run build` | One-time compile of SCSS + TypeScript |
+| `pnpm run build:scss` | Compile SCSS only |
+| `pnpm run build:ts` | Compile TypeScript only |
+| `pnpm run dev` | Watch mode — auto-rebuild on file save |
+| `pnpm run typecheck` | Run TypeScript strict type checking |
+| `pnpm run clean` | Delete all compiled output |
 
 ### End of Day
 
@@ -198,7 +256,7 @@ ddev poweroff           # Stops ALL DDEV projects
 |------|-------|-------------|
 | Site config | `config/sync/*.yml` | Never by hand — use UI + `drush cex` |
 | Custom module | `web/modules/custom/event_registration/` | PHP, YAML |
-| Custom theme | `web/themes/custom/flavor/` | CSS, JS, Twig |
+| Custom theme | `web/themes/custom/flavor/` | SCSS, TypeScript, Twig (never edit `css/` or `js/` directly) |
 | Contrib modules | `web/modules/contrib/` | Never — managed by Composer |
 | Drupal core | `web/core/` | Never |
 | PHP dependencies | `vendor/` | Never — managed by Composer |
@@ -254,18 +312,39 @@ event_registration/
 
 ```
 flavor/
+├── package.json             ← pnpm dependencies + build scripts
+├── pnpm-lock.yaml           ← Locked frontend dependency versions
+├── tsconfig.json            ← TypeScript configuration (strict mode)
 ├── flavor.info.yml          ← Theme metadata (base: olivero)
-├── flavor.libraries.yml     ← CSS/JS asset definitions
+├── flavor.libraries.yml     ← Drupal asset library definitions
 ├── flavor.theme             ← PHP preprocess functions
-├── css/
-│   ├── style.css            ← Global styles
-│   └── components/
-│       └── event-card.css   ← Event card component
-├── js/
-│   └── flavor.js            ← Drupal behaviors (JS)
+├── src/                     ← SOURCE FILES (edit these!)
+│   ├── scss/
+│   │   ├── _variables.scss  ← Design tokens (colors, spacing, etc.)
+│   │   ├── _mixins.scss     ← Reusable style patterns (button, card, breakpoint)
+│   │   ├── style.scss       ← Main stylesheet → compiles to css/style.css
+│   │   └── components/
+│   │       └── event-card.scss  ← Event card → compiles to css/components/event-card.css
+│   └── ts/
+│       ├── types.ts         ← Drupal global type declarations
+│       └── flavor.ts        ← Drupal behaviors with lodash → compiles to js/flavor.js
+├── css/                     ← COMPILED OUTPUT (gitignored, don't edit)
+├── js/                      ← COMPILED OUTPUT (gitignored, don't edit)
 └── templates/
+    ├── block/
+    │   └── block.html.twig              ← Block template override
+    ├── layout/
+    │   └── page.html.twig               ← Page template override
     └── node/
-        └── node--event--full.html.twig  ← Event template override
+        └── node--event--full.html.twig  ← Event node template override
+```
+
+### Build Pipeline
+
+```
+src/scss/*.scss  ──→  Sass  ──→  css/*.css        (compressed + source maps)
+src/ts/*.ts      ──→  esbuild ──→  js/flavor.js   (bundled + tree-shaken + source maps)
+                      └── lodash is bundled in
 ```
 
 ---
@@ -332,6 +411,9 @@ ddev drush sql:query "SELECT * FROM event_registration LIMIT 5"
 | Config import fails | `ddev drush cst` to see what's different |
 | Module won't enable | Check dependencies: `ddev drush pm:list \| grep module_name` |
 | CSS changes not showing | `ddev drush cr` (page cache for anonymous users) |
+| CSS/JS files missing | Run `cd web/themes/custom/flavor && pnpm install && pnpm run build` |
+| SCSS won't compile | Check `pnpm run build:scss` output for syntax errors |
+| TypeScript errors | Run `pnpm run typecheck` to see type errors |
 | Template changes not showing | Twig debug is on, just clear cache: `ddev drush cr` |
 | Permission denied | `ddev drush user:role:add administrator your_username` |
 | Can't log in | `ddev drush uli` for a one-time login link |

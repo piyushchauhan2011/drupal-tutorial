@@ -11,6 +11,11 @@ A learning project built with **Drupal 11**, demonstrating content modeling, the
 | MariaDB | 11.8 |
 | Drush | 13.7 |
 | Local Dev | DDEV |
+| Node.js | 20.x |
+| pnpm | 9.x |
+| Sass | 1.97 |
+| TypeScript | 5.9 |
+| esbuild | 0.27 |
 
 ## What's In This Project
 
@@ -23,7 +28,8 @@ A learning project built with **Drupal 11**, demonstrating content modeling, the
 
 ### Custom Theme — `flavor`
 
-Sub-theme of Olivero with custom CSS, JS behaviors, and a Twig template override for event nodes.
+Sub-theme of Olivero with **SCSS**, **TypeScript**, lodash, and Twig template overrides.
+Uses **pnpm** + **esbuild** + **Sass** build pipeline.
 
 ```
 web/themes/custom/flavor/
@@ -58,6 +64,7 @@ All content is available via REST at `/jsonapi/node/event`.
 
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) (running)
 - [DDEV](https://ddev.readthedocs.io/en/stable/) (`brew install ddev/ddev/ddev` on macOS)
+- [Node.js](https://nodejs.org/) 18+ and [pnpm](https://pnpm.io/) (`npm install -g pnpm`)
 
 ### Setup
 
@@ -80,10 +87,13 @@ ddev drush site:install standard --account-name=admin --account-pass=admin -y
 ddev drush config:set system.site uuid $(grep uuid config/sync/system.site.yml | awk '{print $2}') -y
 ddev drush cim -y
 
-# 5. Run database updates & clear cache
+# 5. Build theme assets (CSS/JS are not in Git — you must build them)
+cd web/themes/custom/flavor && pnpm install && pnpm run build && cd ../../../..
+
+# 6. Run database updates & clear cache
 ddev drush deploy
 
-# 6. Open the site
+# 7. Open the site
 ddev launch
 ```
 
@@ -107,11 +117,21 @@ ddev drush cex -y                # Export config
 git add -A && git commit -m "description"
 ```
 
+### Theme Development (SCSS / TypeScript)
+
+```bash
+cd web/themes/custom/flavor
+pnpm run dev                     # Watch mode — auto-rebuilds on save
+pnpm run build                   # One-time build
+pnpm run typecheck               # TypeScript type checking
+```
+
 ### After Pulling Changes
 
 ```bash
 git pull
-ddev composer install            # Install new dependencies
+ddev composer install            # Install new PHP dependencies
+cd web/themes/custom/flavor && pnpm install && pnpm run build && cd ../../../..
 ddev drush deploy                # updatedb + config:import + cache:rebuild
 ```
 
@@ -159,9 +179,13 @@ drupal-tutorial/
 │   │       └── config/             # Default config + schema
 │   └── themes/custom/
 │       └── flavor/                 # Custom sub-theme (Olivero child)
-│           ├── css/                # Stylesheets
-│           ├── js/                 # JavaScript (Drupal behaviors)
-│           └── templates/          # Twig template overrides
+│           ├── src/scss/           # SCSS source (variables, mixins, styles)
+│           ├── src/ts/             # TypeScript source (Drupal behaviors)
+│           ├── css/                # Compiled CSS (gitignored, built by Sass)
+│           ├── js/                 # Compiled JS (gitignored, built by esbuild)
+│           ├── templates/          # Twig template overrides
+│           ├── package.json        # pnpm dependencies + build scripts
+│           └── tsconfig.json       # TypeScript configuration
 ├── composer.json                   # PHP dependencies
 ├── composer.lock                   # Locked dependency versions
 ├── LEARNING_GUIDE.md               # Comprehensive 2700-line learning guide
