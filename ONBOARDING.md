@@ -332,9 +332,9 @@ flavor/
 ├── js/                      ← COMPILED OUTPUT (gitignored, don't edit)
 └── templates/
     ├── block/
-    │   └── block.html.twig              ← Block template override
+    │   └── block.html.twig.example      ← Block template reference (not active)
     ├── layout/
-    │   └── page.html.twig               ← Page template override
+    │   └── page.html.twig.example       ← Page template reference (not active)
     └── node/
         └── node--event--full.html.twig  ← Event node template override
 ```
